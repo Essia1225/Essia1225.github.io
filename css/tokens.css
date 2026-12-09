@@ -1,0 +1,114 @@
+/* ===========================================================
+   Essia 的个人站 · 设计变量
+   风格：活泼年轻（粗描边 + 硬阴影 + 贴纸感）
+   颜色、字号、圆角、间距、阴影只从这里取
+   =========================================================== */
+/* dsh-fonts: zcool-kuaile | 设计台字体库（SIL OFL 1.1，免费可商用），文件在 fonts/。这段由设计台管，别手改 */
+@font-face { font-family: "ZCOOL KuaiLe"; src: url("../fonts/zcool-kuaile.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+/* /dsh-fonts */
+:root{
+  /* ---- 颜色 ---- */
+  --bg:#FFF7E8;
+  --card:#FFFFFF;
+  --text:#1D1B3A;
+  --muted:#5D5A82;
+  --line:#1D1B3A;          /* 描边一律用它 */
+  --line-soft:#E6D9BF;     /* 虚线分隔 */
+
+  /* ACG 配色：樱花粉 + 天空蓝 */
+  --pink:#FF7EB3;
+  --pink-deep:#BE3273;      /* 粉色的文字版（对比度够 4.5:1） */
+  --pink-soft:#FFE1EE;
+  --sky:#5FB6F0;
+  --sky-deep:#1F6AA5;
+  --sky-soft:#DDEEFF;
+
+  /* 旧变量名指向新配色，全站引用会一起变 */
+  --orange:var(--pink);
+  --orange-soft:var(--pink-soft);
+  --teal:var(--sky);
+  --teal-deep:var(--sky-deep);
+  --teal-soft:var(--sky-soft);
+  --violet-soft:#F0E6FF;
+
+  /* ---- 壁纸（以后换成自己的图：把 none 改成 url("壁纸.jpg")） ---- */
+  --wallpaper:none;
+
+  /* ---- 玻璃质感 ---- */
+  --glass:rgba(255,255,255,.68);
+  --glass-strong:rgba(255,255,255,.86);
+  --glass-line:rgba(255,255,255,.92);
+  --glass-inset:inset 0 1px 0 rgba(255,255,255,.75);
+  --glass-blur:20px;
+  --glass-shadow:0 10px 30px rgba(29,27,58,.10),0 2px 6px rgba(29,27,58,.05);
+  --glass-shadow-hover:0 16px 38px rgba(29,27,58,.14),0 2px 6px rgba(29,27,58,.05);
+
+  /* ---- 字体 ---- */
+  --font:"SF Pro Rounded","PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",system-ui,sans-serif;
+  --font-display:"ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,"SFMono-Regular","Cascadia Mono","JetBrains Mono",Consolas,monospace;
+
+  /* ---- 字号（一屏最多用 6 档） ---- */
+  --fs-xs:12px;    /* 徽章、日期、小标签 */
+  --fs-sm:13px;    /* 辅助说明 */
+  --fs-base:14px;  /* 正文、按钮 */
+  --fs-md:16px;    /* 卡片标题、列表标题 */
+  --fs-lg:20px;    /* 区块标题 */
+  --fs-h2:24px;    /* 手机上的名字 / 次标题 */
+  --fs-xl:44px;    /* 首屏大标题 */
+  --fs-hero-sm:32px; /* 窄屏首屏大标题 */
+
+  /* ---- 圆角 ---- */
+  --r-lg:20px;
+  --r-md:14px;
+  --r-sm:10px;
+  --pill:999px;
+
+  /* ---- 间距 ---- */
+  --s1:4px;
+  --s2:8px;
+  --s3:12px;
+  --s4:16px;
+  --s5:24px;
+  --s6:32px;
+  --s7:48px;
+
+  /* ---- 阴影（玻璃用柔和阴影，不再是硬阴影） ---- */
+  --shadow:0 10px 26px rgba(29,27,58,.14);
+  --shadow-sm:0 5px 14px rgba(29,27,58,.12);
+  --shadow-xs:0 2px 8px rgba(29,27,58,.10);
+
+  /* ---- 动效 ---- */
+  --dur-fast:130ms;
+  --dur:240ms;
+  --dur-slow:600ms;
+  --ease:cubic-bezier(.2,.7,.3,1);
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-spring:cubic-bezier(.34,1.56,.64,1);
+  --blur-veil:10px;        /* 打开弹窗时整页模糊的强度 */
+
+  /* ---- 版心 ---- */
+  --page:1000px;
+  --icon:20px;
+}
+
+/* ===========================================================
+   深色模式（html[data-theme="dark"]）
+   =========================================================== */
+html[data-theme="dark"]{
+  --bg:#141223;
+  --card:#1F1B36;
+  --text:#F3EFFF;
+  --muted:#ABA5CC;
+  --line:#F3EFFF;
+  --line-soft:#3A3355;
+  --glass:rgba(40,35,66,.62);
+  --glass-strong:rgba(40,35,66,.84);
+  --glass-line:rgba(255,255,255,.14);
+  --glass-inset:inset 0 1px 0 rgba(255,255,255,.10);
+  --glass-shadow:0 12px 30px rgba(0,0,0,.42),0 2px 6px rgba(0,0,0,.30);
+  --glass-shadow-hover:0 18px 40px rgba(0,0,0,.50),0 2px 6px rgba(0,0,0,.30);
+  --pink-soft:#3B2A3F;
+  --sky-soft:#1F2E44;
+  --violet-soft:#2A2445;
+}

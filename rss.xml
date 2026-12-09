@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>Essia 的赛博空间</title>
+  <link>https://essia1225.github.io/</link>
+  <description>在学前端，也做点小东西。笔记、小工具和一些还没做完的事。</description>
+  <language>zh-CN</language>
+  <lastBuildDate>Tue, 08 Dec 2026 00:10:00 +0800</lastBuildDate>
+  <atom:link href="https://essia1225.github.io/rss.xml" rel="self" type="application/rss+xml" />
+
+  <item>
+    <title>把抽奖转盘写成 40KB 的纯前端</title>
+    <link>https://essia1225.github.io/#post-wheel-in-40kb</link>
+    <guid isPermaLink="false">essia-wheel-in-40kb</guid>
+    <pubDate>Sat, 28 Nov 2026 10:00:00 +0800</pubDate>
+    <category>折腾记录</category>
+    <description>不用框架、不用构建，把 canvas 和一点点状态管理塞进一个文件里。</description>
+  </item>
+
+  <item>
+    <title>GitHub Pages 免费托管的边界在哪</title>
+    <link>https://essia1225.github.io/#post-github-pages-limits</link>
+    <guid isPermaLink="false">essia-github-pages-limits</guid>
+    <pubDate>Thu, 12 Nov 2026 10:00:00 +0800</pubDate>
+    <category>技术</category>
+    <description>静态站能做什么、不能做什么，以及什么时候该换一台真正的服务器。</description>
+  </item>
+
+  <item>
+    <title>十月读的三本闲书</title>
+    <link>https://essia1225.github.io/#post-october-books</link>
+    <guid isPermaLink="false">essia-october-books</guid>
+    <pubDate>Tue, 06 Oct 2026 10:00:00 +0800</pubDate>
+    <category>生活</category>
+    <description>一本讲排版，一本讲城市，一本读到一半放下了。</description>
+  </item>
+
+  <item>
+    <title>字幕组式的笔记整理法</title>
+    <link>https://essia1225.github.io/#post-subtitle-notes</link>
+    <guid isPermaLink="false">essia-subtitle-notes</guid>
+    <pubDate>Sun, 02 Aug 2026 10:00:00 +0800</pubDate>
+    <category>折腾记录</category>
+    <description>打完时间轴再回想一遍内容，听起来麻烦，但能坚持下来。</description>
+  </item>
+</channel>
+</rss>

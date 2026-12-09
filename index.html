@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+  <link rel="preload" href="fonts/zcool-kuaile.woff2" as="font" type="font/woff2" crossorigin />
+  <script>/* 首帧前定主题，避免深色模式下先白后黑的闪 */ (function(){try{var t=localStorage.getItem('essia-theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="dsh-design" content="web" />
+<title>首页 · Essia</title>
+<link rel="alternate" type="application/rss+xml" title="Essia 的赛博空间" href="rss.xml" />
+<link rel="stylesheet" href="css/tokens.css?v=20261209c" />
+<link rel="stylesheet" href="css/app.css?v=20261209r" />
+<style>
+/* ===========================================================
+   首页 · 二次元极简版（单屏、不滚动、左侧边栏）
+   ------------------------------------------
+   · 头像：assets/avatars/1.jpg…（最多 12 张，随机一张）
+   · 背景：assets/backgrounds/wide/ 放横图，tall/ 放竖图，
+     按窗口宽高自动选目录（竖屏/手机用 tall）
+   · 名字 / 一句话：<h1> 和 <p class="tagline">
+   · 弹窗（最近的事）：页面底部 #now，复制一个 <li> 多一条
+   · 平时页面清楚，点开头像弹窗后整页才模糊
+   =========================================================== */
+
+body.single{height:100dvh;overflow:hidden}
+
+/* ---------- 背景光斑：缓慢漂移 ---------- */
+.glow{position:fixed;border-radius:50%;filter:blur(70px);pointer-events:none;z-index:-1}
+.glow.g1{
+  width:52vmax;height:52vmax;left:-14vmax;top:-16vmax;opacity:.6;
+  background:radial-gradient(circle,#FFC2DE 0%,rgba(255,194,222,0) 70%);
+  animation:drift1 24s ease-in-out infinite alternate;
+}
+.glow.g2{
+  width:48vmax;height:48vmax;right:-16vmax;bottom:-14vmax;opacity:.6;
+  background:radial-gradient(circle,#C3E4FF 0%,rgba(195,228,255,0) 70%);
+  animation:drift2 30s ease-in-out infinite alternate;
+}
+@keyframes drift1{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  100%{transform:translate3d(9vmax,6vmax,0) scale(1.14)}
+}
+@keyframes drift2{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  100%{transform:translate3d(-8vmax,-7vmax,0) scale(1.1)}
+}
+
+/* ---------- 跟随鼠标的星点 ---------- */
+.cursor-star{
+  position:fixed;z-index:94;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;
+  pointer-events:none;background:var(--pink);
+  box-shadow:0 0 8px rgba(255,126,179,.75);
+  animation:starDrift .72s var(--ease-out) forwards;
+}
+.cursor-star.blue{background:var(--sky);box-shadow:0 0 8px rgba(95,182,240,.75)}
+@keyframes starDrift{
+  from{opacity:.95;transform:translate(0,0) scale(1)}
+  to{opacity:0;transform:translate(var(--dx,0),var(--dy,10px)) scale(.15)}
+}
+
+/* 布局：侧边栏、logo、导航的样式都在 app.css，这里只把整体锁成一屏。
+   transition 必须把 app.css 的 grid-template-columns/gap 一起带上，
+   否则会覆盖掉侧边栏收放时内容区的平滑过渡（首页会瞬移）。 */
+.layout{
+  height:100dvh;
+  transition:grid-template-columns .4s var(--ease-out),gap .4s var(--ease-out),
+             filter .4s var(--ease),transform .4s var(--ease);
+}
+
+/* 内容页（hash 视图）要能纵向滚动：小窗口下也能滑到底，侧栏保持 sticky */
+body.single.viewing{height:auto;overflow:visible}
+body.single.viewing .layout{height:auto;min-height:100dvh}
+
+/* ---------- 内容区 ---------- */
+.app{
+  position:relative;min-height:0;
+  display:flex;flex-direction:column;
+}
+
+
+/* 逐段入场：只位移不透明，避免截图/慢机器出现空帧 */
+
+
+
+/* ---------- 装饰星 ---------- */
+.deco{
+  position:absolute;color:var(--pink);opacity:.35;pointer-events:none;
+  fill:currentColor;stroke:none;filter:drop-shadow(0 0 6px rgba(255,126,179,.45));
+  animation:twinkle 4.2s ease-in-out infinite;
+}
+.deco.d1{width:18px;height:18px;left:8%;top:20%;animation-delay:0s}
+.deco.d2{width:11px;height:11px;right:13%;top:28%;animation-delay:.7s}
+.deco.d3{width:14px;height:14px;right:21%;bottom:17%;animation-delay:1.5s}
+.deco.d4{width:9px;height:9px;left:17%;bottom:25%;animation-delay:2.3s}
+.deco.d5{width:12px;height:12px;left:32%;top:12%;animation-delay:3.1s}
+@keyframes twinkle{
+  0%,100%{opacity:.28;transform:translateY(0) scale(.92) rotate(0deg)}
+  50%{opacity:.9;transform:translateY(-6px) scale(1.15) rotate(8deg)}
+}
+
+/* ---------- 头像 ---------- */
+.avatar{
+  position:relative;width:124px;height:124px;border-radius:50%;
+  display:grid;place-items:center;margin-bottom:var(--s4);
+  transition:transform var(--dur) var(--ease-spring);
+  will-change:transform;
+}
+.avatar:hover,.avatar:focus-visible{transform:translateY(-5px) scale(1.05)}
+.avatar:active{transform:translateY(-2px) scale(.98)}
+
+
+
+
+.letter{font-family:var(--font-display);font-size:var(--fs-xl);color:var(--text);line-height:1}
+
+
+
+
+/* ---------- 文字 ---------- */
+
+
+
+h1{
+  font-family:var(--font-display);font-size:var(--fs-xl);line-height:1.15;
+  color:var(--text);letter-spacing:.01em;
+  text-shadow:0 2px 0 #FFC9E0,0 0 26px rgba(255,126,179,.35);
+  animation:riseIn .9s var(--ease-spring) .28s both;
+}
+
+
+
+
+/* ===========================================================
+   弹窗：点头像打开（JS 加 .open / .modal-open，不依赖 URL）
+   打开时整页（含侧边栏和壁纸）才模糊 —— 平时不糊
+   注意：.modal 必须在 .layout 外面，否则会被一起糊掉
+   =========================================================== */
+body::before{transition:filter .45s var(--ease),transform .45s var(--ease)}
+body.modal-open .layout{filter:blur(6px);transform:scale(.992)}
+/* 搜索打开时让桌面图标退后，时钟和搜索条保持清晰 */
+body.desk-searching .desktop{filter:blur(6px);opacity:.55}
+body.modal-open::before{filter:blur(var(--blur-veil));transform:scale(1.035)}
+
+.modal{position:fixed;inset:0;z-index:60;display:none;place-items:center;padding:var(--s5)}
+.modal.open{display:grid}
+.modal-bg{
+  position:absolute;inset:0;background:rgba(46,43,79,.22);
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+}
+.modal-card{
+  position:relative;width:min(370px,100%);max-height:78dvh;overflow-y:auto;
+  background:rgba(255,255,255,.92);border:1px solid #fff;border-radius:24px;
+  padding:var(--s5);text-align:left;
+  box-shadow:0 30px 80px rgba(46,43,79,.26),inset 0 1px 0 #fff;
+  backdrop-filter:blur(24px) saturate(160%);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+  animation:popIn .42s var(--ease-spring) both;
+}
+@keyframes popIn{from{transform:translateY(16px) scale(.94)}to{transform:none}}
+
+.modal-card > *{animation:popUp .5s var(--ease-out) both}
+.modal-card > :nth-child(1){animation-delay:.06s}
+.modal-card > :nth-child(2){animation-delay:.1s}
+.modal-card > :nth-child(3){animation-delay:.14s}
+.modal-card > :nth-child(4){animation-delay:.18s}
+@keyframes popUp{from{transform:translateY(10px)}to{transform:none}}
+
+.modal-close{
+  position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;
+  display:grid;place-items:center;background:rgba(255,255,255,.92);border:1px solid #fff;
+  color:var(--muted);box-shadow:0 2px 8px rgba(46,43,79,.10);
+  cursor:pointer;padding:0;line-height:0;
+  /* 卡片里的标题段落按文档顺序会画在这个绝对定位按钮上面，必须抬层级，否则点不到 */
+  z-index:3;
+  transition:transform var(--dur) var(--ease-spring),color var(--dur) var(--ease),background-color var(--dur) var(--ease);
+}
+.modal-close:hover{color:var(--pink);background:#fff;transform:rotate(90deg) scale(1.08)}
+.modal-close:active{transform:rotate(90deg) scale(.94)}
+.modal-close .icon{width:16px;height:16px}
+
+/* 深色模式下的弹窗：卡片、关闭按钮、遮罩、分隔线 */
+html[data-theme="dark"] .modal-bg{background:rgba(8,6,20,.55)}
+html[data-theme="dark"] .modal-card{
+  background:rgba(32,28,52,.94);border-color:rgba(255,255,255,.14);
+  box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);
+}
+html[data-theme="dark"] .modal-close{
+  background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.22);color:#E8E3FA;
+  box-shadow:0 2px 8px rgba(0,0,0,.35);
+}
+html[data-theme="dark"] .modal-close:hover{background:rgba(255,255,255,.24);color:var(--pink)}
+html[data-theme="dark"] .now-list li{border-bottom-color:rgba(255,255,255,.12)}
+html[data-theme="dark"] .hint b{color:var(--pink)}
+.kicker{font-size:var(--fs-xs);font-weight:700;letter-spacing:.16em;color:var(--pink-deep)}
+.modal-card h2{font-family:var(--font-display);font-size:var(--fs-h2);line-height:1.3;margin-top:2px}
+.now-list{margin-top:var(--s3)}
+.now-list li{
+  display:flex;gap:var(--s2);padding:11px 0;border-bottom:1px dashed rgba(46,43,79,.14);
+  font-size:var(--fs-base);line-height:1.6;color:var(--muted);
+  transition:transform var(--dur) var(--ease),background-color var(--dur) var(--ease);
+}
+.now-list li:last-child{border-bottom:none}
+.now-list .icon{width:16px;height:16px;color:var(--pink);margin-top:3px}
+.now-list b{color:var(--text);font-weight:700}
+.note{margin-top:var(--s3);font-size:var(--fs-xs);color:var(--muted)}
+
+/* ---------- 窄屏：侧边栏收成图标条 ---------- */
+@media (max-width:760px){
+  .avatar{width:104px;height:104px}
+  h1{font-size:var(--fs-hero-sm)}
+  .tagline{font-size:var(--fs-sm)}
+  .deco.d1{left:4%;top:16%}
+  .deco.d2{right:6%;top:22%}
+  .deco.d3{right:10%;bottom:18%}
+  .deco.d4{left:8%;bottom:22%}
+  .deco.d5{left:26%;top:9%}
+}
+/* ---------- 桌面快捷方式 ---------- */
+.desktop{position:relative;flex:1;min-height:0;overflow:hidden;transition:filter .3s var(--ease),opacity .3s var(--ease)}
+/* 首页右上角：新建快捷方式 */
+.home-add{
+  position:absolute;top:var(--s4);right:var(--s4);z-index:7;
+  width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+  background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.85);color:var(--muted);
+  box-shadow:0 8px 20px rgba(29,27,58,.10);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  cursor:pointer;transition:transform var(--dur) var(--ease-spring),background-color var(--dur) var(--ease),color var(--dur) var(--ease);
+}
+.home-add:hover{transform:translateY(-1px) scale(1.05);background:var(--pink-soft);color:var(--pink-deep)}
+.home-add:active{transform:scale(.95)}
+.home-add .icon{width:18px;height:18px}
+body.viewing .home-add{display:none}
+html[data-theme="dark"] .home-add{background:rgba(40,35,66,.72);border-color:rgba(255,255,255,.16);color:#D8D2F0}
+html[data-theme="dark"] .home-add:hover{background:rgba(255,126,179,.2);color:var(--pink)}
+.desk-item{
+  position:absolute;display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:10px 6px 8px;border-radius:16px;border:1px solid transparent;
+  cursor:pointer;user-select:none;touch-action:none;
+  -webkit-user-drag:none;user-drag:none;
+  transition:background-color .18s var(--ease),border-color .18s var(--ease);
+}
+.desk-item:hover{background:rgba(255,255,255,.5);border-color:var(--glass-line)}
+.desk-item.dragging{opacity:.9;z-index:5;transition:none}
+.desk-icon{
+  display:grid;place-items:center;border-radius:18px;overflow:hidden;
+  background:linear-gradient(150deg,rgba(255,255,255,.92),rgba(255,255,255,.62));
+  border:1px solid #fff;box-shadow:0 10px 22px rgba(46,43,79,.16),inset 0 1px 0 #fff;
+  color:var(--pink-deep);flex:none;
+}
+.desk-icon .icon{width:28px;height:28px}
+.desk-icon img{width:100%;height:100%;object-fit:cover;display:block}
+.desk-name{
+  max-width:100%;font-size:12px;font-weight:700;color:var(--text);line-height:1.3;
+  padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.66);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+html[data-theme="dark"] .desk-icon{background:rgba(40,35,66,.88);border-color:rgba(255,255,255,.18);color:#F3EFFF}
+html[data-theme="dark"] .desk-name{background:rgba(20,17,38,.62)}
+html[data-theme="dark"] .desk-item:hover{background:rgba(255,255,255,.08)}
+.app.desk-in{animation:deskIn .5s var(--ease-out) both}
+@keyframes deskIn{from{opacity:0;transform:scale(.99)}to{opacity:1;transform:none}}
+
+/* ---------- 开场动画 ---------- */
+.intro{
+  position:fixed;inset:0;z-index:130;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(circle at 50% 42%,#FFF0F8,#EAF3FF 72%);
+  transition:opacity .55s var(--ease),visibility .55s;
+}
+html[data-theme="dark"] .intro{background:radial-gradient(circle at 50% 42%,#241B34,#0F1A2E 72%)}
+.intro.hide{opacity:0;visibility:hidden}
+
+/* 背景光斑缓慢漂移 */
+.intro-aura{position:absolute;inset:-20%;pointer-events:none}
+.intro-aura i{position:absolute;width:52vmax;height:52vmax;border-radius:50%;filter:blur(70px);opacity:.55}
+.intro-aura i:nth-child(1){left:-10%;top:-14%;background:radial-gradient(circle,#FFC2DE,rgba(255,194,222,0) 68%);animation:introDriftA 8s ease-in-out infinite alternate}
+.intro-aura i:nth-child(2){right:-12%;bottom:-16%;background:radial-gradient(circle,#C3E4FF,rgba(195,228,255,0) 68%);animation:introDriftB 10s ease-in-out infinite alternate}
+@keyframes introDriftA{to{transform:translate3d(6vmax,4vmax,0) scale(1.12)}}
+@keyframes introDriftB{to{transform:translate3d(-5vmax,-4vmax,0) scale(1.08)}}
+
+/* 环绕的两道光环 */
+.intro-orbit{
+  position:absolute;left:50%;top:50%;width:min(430px,78vmin);height:min(430px,78vmin);
+  margin:calc(min(430px,78vmin) / -2) 0 0 calc(min(430px,78vmin) / -2);
+  opacity:0;animation:introOrbitIn .9s .12s var(--ease-out) forwards;pointer-events:none;
+}
+.intro-orbit i{
+  position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(255,126,179,0) 0 52%,rgba(255,126,179,.7) 68%,rgba(95,182,240,.65) 80%,rgba(255,126,179,0) 96%);
+  -webkit-mask:radial-gradient(circle,transparent 64%,#000 65%);
+  mask:radial-gradient(circle,transparent 64%,#000 65%);
+  animation:orbitSpin 6s linear infinite;
+}
+.intro-orbit i:nth-child(2){inset:40px;animation-duration:9s;animation-direction:reverse;opacity:.75}
+.intro-orbit i:nth-child(3){inset:80px;animation-duration:12s;opacity:.55}
+@keyframes orbitSpin{to{transform:rotate(360deg)}}
+@keyframes introOrbitIn{to{opacity:1}}
+
+.intro-inner{position:relative;text-align:center}
+.intro-jp{font-size:var(--fs-xs);letter-spacing:.32em;color:var(--pink-deep);animation:introFade .7s .1s var(--ease-out) both}
+.intro-logo{
+  display:flex;justify-content:center;gap:2px;margin-top:6px;
+  font-family:var(--font-display);font-size:64px;line-height:1.1;color:var(--text);
+  text-shadow:0 3px 0 #FFC9E0,0 0 30px rgba(255,126,179,.35);
+}
+.intro-logo span{display:inline-block;opacity:0;transform:translateY(20px) rotate(10deg);animation:logoIn .62s var(--ease-spring) forwards}
+.intro-logo span:nth-child(1){animation-delay:.2s}
+.intro-logo span:nth-child(2){animation-delay:.27s}
+.intro-logo span:nth-child(3){animation-delay:.34s}
+.intro-logo span:nth-child(4){animation-delay:.41s}
+.intro-logo span:nth-child(5){animation-delay:.48s}
+.intro-sub{margin-top:10px;font-size:var(--fs-sm);color:var(--muted);animation:introFade .8s .7s var(--ease-out) both}
+.intro-bar{
+  width:182px;height:3px;margin:20px auto 0;border-radius:2px;overflow:hidden;
+  background:rgba(29,27,58,.1);animation:introFade .6s .9s var(--ease-out) both;
+}
+html[data-theme="dark"] .intro-bar{background:rgba(255,255,255,.14)}
+.intro-bar i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,var(--pink),var(--sky));animation:introBar 2.35s .45s var(--ease-out) forwards}
+@keyframes introBar{from{width:0}to{width:100%}}
+@keyframes logoIn{to{opacity:1;transform:none}}
+@keyframes introFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.intro-spark{
+  position:absolute;left:var(--x);top:var(--y);width:6px;height:6px;border-radius:50%;
+  background:var(--pink);box-shadow:0 0 10px 2px rgba(255,126,179,.65);opacity:0;
+  animation:introSpark var(--t,4.8s) var(--d,0s) ease-in-out infinite;
+}
+.intro-spark:nth-child(even){background:var(--sky);box-shadow:0 0 10px 2px rgba(95,182,240,.65)}
+@keyframes introSpark{
+  0%{opacity:0;transform:translateY(10px) scale(.6)}
+  25%{opacity:.9}
+  60%{opacity:.55;transform:translateY(-16px) scale(1)}
+  100%{opacity:0;transform:translateY(-30px) scale(.7)}
+}
+
+.intro-skip{
+  position:absolute;right:26px;bottom:26px;padding:9px 20px;border-radius:var(--pill);
+  font-size:var(--fs-sm);font-weight:700;color:var(--text);cursor:pointer;
+  background:rgba(255,255,255,.72);border:1px solid #fff;box-shadow:0 8px 20px rgba(46,43,79,.12);
+  transition:transform var(--dur) var(--ease-spring),background-color var(--dur) var(--ease);
+}
+.intro-skip:hover{transform:translateY(-2px);background:#fff}
+html[data-theme="dark"] .intro-skip{background:rgba(40,35,66,.85);border-color:rgba(255,255,255,.2);color:#F3EFFF}
+
+/* ---------- 首页起始页：常驻时钟 + 右键呼出的内嵌搜索 ---------- */
+.home-hero{
+  position:absolute;top:0;left:0;right:0;z-index:6;
+  display:flex;flex-direction:column;align-items:center;
+  padding:8vh var(--s5) 0;pointer-events:none;
+}
+body.viewing .home-hero{display:none}
+.home-clock{
+  font-size:clamp(32px,3.4vw,62px);font-weight:700;line-height:1;letter-spacing:.015em;
+  color:var(--text);font-variant-numeric:tabular-nums;
+  text-shadow:0 4px 26px rgba(255,255,255,.45);
+  animation:dsIn .5s var(--ease-out) both;
+}
+html[data-theme="dark"] .home-clock{text-shadow:0 6px 30px rgba(0,0,0,.5)}
+.desk-search{position:relative;width:min(640px,100%);display:none;margin-top:clamp(16px,3.4vh,30px);pointer-events:auto}
+.desk-search.open{display:block;animation:dsIn .3s var(--ease-spring) both}
+.ds-box{position:relative;width:100%}
+@keyframes dsIn{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
+.ds-field{
+  display:flex;align-items:center;gap:10px;height:56px;padding:0 18px;border-radius:16px;
+  background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.85);
+  box-shadow:0 14px 40px rgba(46,43,79,.18);
+  backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);
+  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),background-color var(--dur) var(--ease);
+}
+.ds-field:focus-within{border-color:var(--pink);box-shadow:0 14px 40px rgba(46,43,79,.18),0 0 0 3px rgba(255,126,179,.16)}
+html[data-theme="dark"] .ds-field{background:rgba(30,26,48,.66);border-color:rgba(255,255,255,.18);box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.ds-field input{
+  flex:1;min-width:0;border:none;background:none;outline:none;
+  font-family:var(--font);font-size:var(--fs-md);color:var(--text);text-align:left;
+}
+.ds-field input:placeholder-shown{text-align:center}
+.ds-field input::placeholder{color:var(--muted)}
+.ds-field input::-webkit-search-cancel-button{display:none}
+.ds-clear{
+  width:24px;height:24px;padding:0;border:none;border-radius:50%;
+  display:grid;place-items:center;background:rgba(29,27,58,.06);color:var(--muted);cursor:pointer;
+  flex:none;
+}
+.ds-clear[hidden]{display:none}
+.ds-clear:hover{background:var(--pink-soft);color:var(--pink-deep)}
+.ds-clear .icon{width:14px;height:14px}
+.ds-results{
+  margin-top:10px;padding:8px 0;max-height:44vh;overflow:auto;
+}
+.ds-results:empty{display:none}
+.ds-sec{margin:8px 6px 10px}
+.ds-sec-head{
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;
+  font-size:var(--fs-xs);font-weight:800;letter-spacing:.08em;color:var(--muted);
+}
+.ds-link{border:none;background:none;padding:0;font-size:var(--fs-xs);font-weight:700;color:var(--pink-deep);cursor:pointer}
+.ds-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ds-chip{
+  border:1px solid var(--glass-line);background:rgba(255,255,255,.6);color:var(--text);
+  border-radius:var(--pill);padding:4px 10px;font-size:var(--fs-xs);font-weight:700;cursor:pointer;
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease);
+}
+.ds-chip:hover{background:var(--pink-soft);color:var(--pink-deep)}
+html[data-theme="dark"] .ds-chip{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.14)}
+.ds-item{display:block;padding:10px 12px;border-radius:10px;color:var(--text)}
+.ds-item:hover{background:var(--pink-soft)}
+html[data-theme="dark"] .ds-item:hover{background:rgba(255,255,255,.1)}
+.ds-item strong{display:block;font-size:var(--fs-base);font-weight:700}
+.ds-item small{display:block;margin-top:2px;font-size:var(--fs-xs);color:var(--muted)}
+.ds-empty{padding:14px;font-size:var(--fs-sm);color:var(--muted);text-align:center}
+
+/* ---------- 图标右键菜单 ---------- */
+.ctx{
+  position:fixed;z-index:125;min-width:150px;padding:6px;border-radius:14px;
+  background:var(--glass-strong);border:1px solid #fff;box-shadow:0 18px 44px rgba(46,43,79,.3);
+  display:none;flex-direction:column;gap:2px;
+}
+.ctx.open{display:flex}
+.ctx button{
+  text-align:left;padding:9px 12px;border-radius:9px;font-size:var(--fs-sm);font-weight:700;
+  color:var(--text);background:none;border:none;cursor:pointer;
+  transition:background-color var(--dur) var(--ease);
+}
+.ctx button:hover{background:var(--pink-soft);color:var(--pink-deep)}
+html[data-theme="dark"] .ctx{background:rgba(32,28,52,.97);border-color:rgba(255,255,255,.16)}
+html[data-theme="dark"] .ctx button:hover{background:rgba(255,255,255,.12);color:var(--pink)}
+
+/* ---------- 新建快捷方式 ---------- */
+body.desk-adding .layout{filter:blur(6px);transform:scale(.992)}
+.da-panel{position:fixed;inset:0;z-index:127;display:none;place-items:center;padding:var(--s5)}
+.da-panel.open{display:grid}
+.da-bg{position:absolute;inset:0;background:rgba(46,43,79,.34);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:daFade .22s var(--ease-out) both}
+@keyframes daFade{from{opacity:0}to{opacity:1}}
+.da-box{
+  position:relative;width:min(440px,100%);max-height:min(88dvh,760px);overflow-y:auto;overscroll-behavior:contain;
+  padding:var(--s5);border-radius:24px;background:var(--glass-strong);border:1px solid #fff;
+  box-shadow:0 34px 90px rgba(46,43,79,.3),inset 0 1px 0 #fff;
+  animation:daIn .34s var(--ease-spring) both;
+}
+@keyframes daIn{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+.da-box.shake{animation:daShake .42s var(--ease)}
+@keyframes daShake{10%,90%{transform:translateX(-2px)}30%,70%{transform:translateX(4px)}50%{transform:translateX(-7px)}}
+.da-head{display:flex;align-items:baseline;gap:8px}
+.da-kicker{font-size:var(--fs-xs);font-weight:800;letter-spacing:.14em;color:var(--pink-deep)}
+.da-head h2{font-family:var(--font-display);font-size:var(--fs-lg);line-height:1.2;color:var(--text);margin:0}
+.da-x{
+  position:absolute;top:14px;right:14px;width:32px;height:32px;padding:0;border:none;border-radius:50%;
+  display:grid;place-items:center;background:rgba(29,27,58,.06);color:var(--muted);cursor:pointer;z-index:2;
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur) var(--ease-spring);
+}
+.da-x:hover{background:var(--pink-soft);color:var(--pink-deep);transform:rotate(90deg)}
+.da-x .icon{width:15px;height:15px}
+.da-preview{
+  display:flex;align-items:center;gap:12px;margin-top:var(--s4);
+  padding:10px 12px;border-radius:16px;border:1px dashed rgba(29,27,58,.16);background:rgba(255,255,255,.42);
+}
+.da-pv-icon{
+  width:48px;height:48px;flex:none;border-radius:14px;display:grid;place-items:center;overflow:hidden;
+  background:linear-gradient(150deg,rgba(255,255,255,.95),rgba(255,255,255,.66));
+  border:1px solid #fff;box-shadow:0 8px 18px rgba(46,43,79,.14),inset 0 1px 0 #fff;color:var(--pink-deep);
+}
+.da-pv-icon .icon{width:22px;height:22px}
+.da-pv-icon img{width:100%;height:100%;object-fit:cover;display:block}
+.da-pv-text{min-width:0;display:flex;flex-direction:column;gap:3px}
+.da-pv-text strong{font-size:var(--fs-base);color:var(--text);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.da-pv-text small{font-size:var(--fs-xs);color:var(--muted);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.da-field{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.da-field > span{font-size:var(--fs-xs);font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.da-field input{
+  height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--glass-line);
+  background:rgba(255,255,255,.62);font-family:var(--font);font-size:var(--fs-base);color:var(--text);outline:none;
+  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),background-color var(--dur) var(--ease);
+}
+.da-field input::placeholder{color:var(--muted);opacity:.72}
+.da-field input:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,126,179,.16);background:#fff}
+.da-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.da-chip{
+  border:1px solid var(--glass-line);background:rgba(255,255,255,.55);color:var(--text);
+  border-radius:var(--pill);padding:4px 11px;font-size:var(--fs-xs);font-weight:700;cursor:pointer;
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease-spring);
+}
+.da-chip:hover{background:var(--pink-soft);color:var(--pink-deep);transform:translateY(-1px)}
+.da-chip.on{background:var(--pink-soft);color:var(--pink-deep);border-color:rgba(255,126,179,.55)}
+.da-sec{margin-top:18px;font-size:var(--fs-xs);font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.da-icons{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:8px}
+.da-ico{
+  position:relative;aspect-ratio:1;padding:0;display:grid;place-items:center;border-radius:13px;
+  border:1px solid var(--glass-line);background:rgba(255,255,255,.55);color:var(--muted);cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease-spring),background-color var(--dur) var(--ease),color var(--dur) var(--ease),border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
+}
+.da-ico .icon{width:21px;height:21px}
+.da-ico:hover{transform:translateY(-2px);color:var(--pink-deep);background:var(--pink-soft);border-color:rgba(255,126,179,.4)}
+.da-ico.on{color:var(--pink-deep);background:var(--pink-soft);border-color:rgba(255,126,179,.6);box-shadow:0 6px 16px rgba(255,126,179,.22)}
+.da-ico.on::after{content:"";position:absolute;right:6px;bottom:6px;width:6px;height:6px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 2px var(--pink-soft)}
+.da-upload{
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:40px;margin-top:10px;padding:0;
+  border-radius:12px;border:1px dashed rgba(29,27,58,.2);background:rgba(255,255,255,.38);
+  color:var(--muted);font-family:var(--font);font-size:var(--fs-xs);font-weight:800;cursor:pointer;
+  transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease),background-color var(--dur) var(--ease);
+}
+.da-upload:hover{color:var(--pink-deep);border-color:rgba(255,126,179,.5);background:var(--pink-soft)}
+.da-upload .icon{width:16px;height:16px}
+.da-actions{display:flex;gap:10px;margin-top:var(--s4)}
+.da-cancel,.da-ok{
+  height:44px;border-radius:14px;font-family:var(--font);font-size:var(--fs-sm);font-weight:800;cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease-spring),box-shadow var(--dur) var(--ease),filter var(--dur) var(--ease),background-color var(--dur) var(--ease);
+}
+.da-cancel{flex:1;border:1px solid var(--glass-line);background:rgba(255,255,255,.55);color:var(--text)}
+.da-cancel:hover{background:rgba(255,255,255,.85)}
+.da-cancel:active,.da-ok:active{transform:scale(.97)}
+.da-ok{
+  flex:1.5;border:none;color:#fff;
+  background:linear-gradient(135deg,var(--pink),var(--sky));
+  box-shadow:0 10px 24px rgba(255,126,179,.32);
+}
+.da-ok:hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(255,126,179,.42);filter:saturate(1.08)}
+html[data-theme="dark"] .da-box{background:rgba(32,28,52,.98);border-color:rgba(255,255,255,.16)}
+html[data-theme="dark"] .da-preview{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.05)}
+html[data-theme="dark"] .da-pv-icon{background:rgba(40,35,66,.88);border-color:rgba(255,255,255,.18);color:#F3EFFF}
+html[data-theme="dark"] .da-field input{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16);color:#F3EFFF}
+html[data-theme="dark"] .da-field input:focus{background:rgba(255,255,255,.14);border-color:var(--pink)}
+html[data-theme="dark"] .da-x{background:rgba(255,255,255,.12)}
+html[data-theme="dark"] .da-chip{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
+html[data-theme="dark"] .da-chip.on{background:rgba(255,126,179,.22);border-color:rgba(255,126,179,.6)}
+html[data-theme="dark"] .da-ico{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
+html[data-theme="dark"] .da-ico.on{background:rgba(255,126,179,.22);border-color:rgba(255,126,179,.6)}
+html[data-theme="dark"] .da-upload{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.2)}
+html[data-theme="dark"] .da-cancel{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
+@media (max-width:640px){
+  .da-panel{place-items:end center;padding:0}
+  .da-box{
+    width:100%;max-height:92dvh;border-radius:24px 24px 0 0;padding:var(--s4);
+    padding-bottom:calc(var(--s4) + env(safe-area-inset-bottom));
+    animation:daUp .34s var(--ease-spring) both;
+  }
+  @keyframes daUp{from{transform:translateY(100%)}to{transform:none}}
+  .da-icons{gap:7px}
+}
+
+/* ---------- 图片取景范围 ---------- */
+body.crop-open .layout{filter:blur(6px);transform:scale(.992)}
+.crop{position:fixed;inset:0;z-index:128;display:none;place-items:center;padding:var(--s5)}
+.crop.open{display:grid}
+.crop-bg{position:absolute;inset:0;background:rgba(46,43,79,.4);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:daFade .22s var(--ease-out) both}
+.crop-box{
+  position:relative;width:min(360px,100%);padding:var(--s5);border-radius:24px;
+  background:var(--glass-strong);border:1px solid #fff;
+  box-shadow:0 34px 90px rgba(46,43,79,.3),inset 0 1px 0 #fff;
+  animation:daIn .34s var(--ease-spring) both;
+}
+.crop-head{display:flex;align-items:baseline;gap:8px}
+.crop-kicker{font-size:var(--fs-xs);font-weight:800;letter-spacing:.14em;color:var(--pink-deep)}
+.crop-head h2{font-family:var(--font-display);font-size:var(--fs-lg);line-height:1.2;color:var(--text);margin:0}
+.crop-x{
+  position:absolute;top:14px;right:14px;width:32px;height:32px;padding:0;border:none;border-radius:50%;
+  display:grid;place-items:center;background:rgba(29,27,58,.06);color:var(--muted);cursor:pointer;z-index:2;
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur) var(--ease-spring);
+}
+.crop-x:hover{background:var(--pink-soft);color:var(--pink-deep);transform:rotate(90deg)}
+.crop-x .icon{width:15px;height:15px}
+.crop-stage{
+  position:relative;width:min(240px,68vw);aspect-ratio:1;margin:var(--s4) auto 0;
+  border-radius:18px;overflow:hidden;background:#1D1B3A;touch-action:none;cursor:grab;
+  box-shadow:0 12px 26px rgba(46,43,79,.22),inset 0 0 0 1px rgba(255,255,255,.16);
+}
+.crop-stage:active{cursor:grabbing}
+.crop-stage.round{border-radius:50%}
+.crop-stage::after{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.55);
+}
+.crop-stage.round::after{border-radius:50%}
+.crop-stage img{
+  position:absolute;top:0;left:0;max-width:none;display:block;user-select:none;
+  -webkit-user-drag:none;touch-action:none;transform-origin:0 0;
+}
+.crop-zoom-row{display:flex;align-items:center;gap:10px;margin-top:var(--s4);font-size:var(--fs-xs);font-weight:800;color:var(--muted)}
+.crop-zoom-row input{
+  flex:1;min-width:0;height:4px;border-radius:2px;appearance:none;-webkit-appearance:none;
+  background:rgba(29,27,58,.14);outline:none;cursor:pointer;
+}
+.crop-zoom-row input::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--pink);
+  border:2px solid #fff;box-shadow:0 2px 6px rgba(46,43,79,.28);cursor:pointer;
+}
+.crop-zoom-row input::-moz-range-thumb{
+  width:12px;height:12px;border-radius:50%;background:var(--pink);
+  border:2px solid #fff;box-shadow:0 2px 6px rgba(46,43,79,.28);cursor:pointer;
+}
+html[data-theme="dark"] .crop-zoom-row input{background:rgba(255,255,255,.18)}
+.crop-hint{margin-top:8px;text-align:center;font-size:var(--fs-xs);line-height:1.5;color:var(--muted)}
+.crop-actions{display:flex;gap:10px;margin-top:var(--s4)}
+.crop-cancel,.crop-ok{
+  height:44px;border-radius:14px;font-family:var(--font);font-size:var(--fs-sm);font-weight:800;cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease-spring),box-shadow var(--dur) var(--ease),filter var(--dur) var(--ease),background-color var(--dur) var(--ease);
+}
+.crop-cancel{flex:1;border:1px solid var(--glass-line);background:rgba(255,255,255,.55);color:var(--text)}
+.crop-cancel:hover{background:rgba(255,255,255,.85)}
+.crop-cancel:active,.crop-ok:active{transform:scale(.97)}
+.crop-ok{
+  flex:1.5;border:none;color:#fff;background:linear-gradient(135deg,var(--pink),var(--sky));
+  box-shadow:0 10px 24px rgba(255,126,179,.32);
+}
+.crop-ok:hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(255,126,179,.42);filter:saturate(1.08)}
+html[data-theme="dark"] .crop-box{background:rgba(32,28,52,.98);border-color:rgba(255,255,255,.16)}
+html[data-theme="dark"] .crop-x{background:rgba(255,255,255,.12)}
+html[data-theme="dark"] .crop-cancel{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
+
+/* 头像面板里的取景入口 */
+.sb-crop-btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:var(--s3);padding:9px 12px;
+  border-radius:12px;border:1px dashed rgba(29,27,58,.18);background:rgba(255,255,255,.4);
+  color:var(--muted);font-family:var(--font);font-size:var(--fs-xs);font-weight:800;cursor:pointer;
+  transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease),background-color var(--dur) var(--ease);
+}
+.sb-crop-btn:hover{color:var(--pink-deep);background:var(--pink-soft);border-color:rgba(255,126,179,.45)}
+.sb-crop-btn .icon{width:15px;height:15px}
+html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18)}
+
+/* 头像取景用 CSS 铺图（不读像素，本地 file:// 也能用） */
+.face .face-pic{display:block;width:100%;height:100%;background-position:center;background-repeat:no-repeat;background-size:cover}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+}
+</style>
+</head>
+<body class="single">
+<input type="checkbox" id="sb" class="sb-input" checked aria-label="收起或展开侧边栏" />
+<script>
+/* 侧栏：宽屏窄屏一样——勾选=三个圆，不勾选=图标条；默认图标条，手动切换后按宽度分别记住 */
+(function () {
+  try {
+    var sb = document.getElementById('sb');
+    var wide = window.matchMedia('(min-width:761px)').matches;
+    var key = wide ? 'essia-sb-wide' : 'essia-sb';
+    var saved = localStorage.getItem(key);
+    if (saved === '0') sb.checked = false;
+    else if (saved === '1') sb.checked = true;
+    else sb.checked = wide;
+    sb.addEventListener('change', function () {
+      try { localStorage.setItem(key, sb.checked ? '1' : '0'); } catch (e) {}
+    });
+  } catch (e) {}
+})();
+</script>
+<div class="glow g1" aria-hidden="true"></div>
+<div class="glow g2" aria-hidden="true"></div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sb-head">
+      <button class="sb-avatar" type="button" id="sb-avatar" aria-haspopup="true" aria-expanded="false" aria-label="头像入口：社交链接">
+        <span class="face"><span class="letter">E</span></span>
+      </button>
+      <div class="sb-head-actions">
+        <label class="sb-btn" for="sb" title="收起侧边栏" aria-label="收起侧边栏"><svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg></label>
+      </div>
+    </div>
+        <nav class="sidenav" aria-label="主导航">
+    </nav>
+    <div class="sidebar-foot"></div>
+  </aside>
+
+  <div class="app">
+    <svg class="deco d1 icon"><use href="icons.svg#ic-tabler-star-filled"></use></svg>
+    <svg class="deco d2 icon"><use href="icons.svg#ic-tabler-star-filled"></use></svg>
+    <svg class="deco d3 icon"><use href="icons.svg#ic-tabler-star-filled"></use></svg>
+    <svg class="deco d4 icon"><use href="icons.svg#ic-tabler-star-filled"></use></svg>
+    <svg class="deco d5 icon"><use href="icons.svg#ic-tabler-star-filled"></use></svg>
+
+    <div class="home-hero" id="home-hero">
+      <div class="home-clock" id="home-clock">00:00:00</div>
+      <div class="desk-search" id="desk-search" aria-hidden="true">
+        <div class="ds-box">
+          <div class="ds-field">
+            <input type="search" id="ds-input" placeholder="搜索" autocomplete="off" aria-label="搜索" />
+            <button type="button" class="ds-clear" id="ds-clear" data-ds-clear hidden aria-label="清空输入">
+              <svg class="icon"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+            </button>
+          </div>
+          <div class="ds-results" id="ds-results"></div>
+        </div>
+      </div>
+    </div>
+
+    <main class="desktop" id="desktop" aria-label="桌面快捷方式"></main>
+    <button class="home-add" id="home-add" type="button" title="新建快捷方式" aria-label="新建快捷方式">
+      <svg class="icon"><use href="icons.svg#ic-tabler-plus-outline"></use></svg>
+    </button>
+<section class="view page" data-view="posts" hidden>
+<section class="page-head">
+      <h1>写的字。</h1>
+      <p>建站以来攒下的笔记。技术的大多是踩坑记录，生活的大多是读过的书和搬过的家。</p>
+      <div class="filters">
+        <a href="#posts" aria-current="page">全部 4</a>
+        <a href="#posts">技术 1</a>
+        <a href="#posts">折腾记录 2</a>
+        <a href="#posts">生活 1</a>
+      </div>
+    </section>
+
+    <a class="moments-entry" href="#moments">
+      <span class="me-ico"><svg class="icon"><use href="icons.svg#ic-tabler-message-outline"></use></svg></span>
+      <span class="me-body">
+        <span class="me-title">说说 <small>随手记</small></span>
+        <span class="me-desc">短句、碎片和还没整理成文章的想法，想到就写。</span>
+      </span>
+      <span class="me-go">去看看<svg class="icon"><use href="icons.svg#ic-tabler-arrow-right-outline"></use></svg></span>
+    </a>
+
+    <div class="list-search">
+      <svg class="icon"><use href="icons.svg#ic-tabler-search-outline"></use></svg>
+      <input type="search" id="post-search" placeholder="搜文章：标题、分类、摘要…" autocomplete="off" aria-label="搜索文章" />
+      <button type="button" class="list-search-clear" id="post-search-clear" hidden aria-label="清空搜索">
+        <svg class="icon"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+      </button>
+    </div>
+    <p class="list-empty" id="list-empty" hidden>没有匹配的文章，换个词试试。</p>
+
+    <main class="list">
+      <a class="post-card card" href="#post-wheel-in-40kb">
+        <div class="meta"><span class="date">11.28</span><span class="cat">折腾记录</span><span class="read">6 分钟</span></div>
+        <h2>把抽奖转盘写成 40KB 的纯前端</h2>
+        <p>不用框架、不用构建，把 canvas 和一点点状态管理塞进一个文件里，顺便聊聊为什么我越来越喜欢「一个文件能跑起来」。</p>
+      </a>
+      <a class="post-card card" href="#post-github-pages-limits">
+        <div class="meta"><span class="date">11.12</span><span class="cat">技术</span><span class="read">8 分钟</span></div>
+        <h2>GitHub Pages 免费托管的边界在哪</h2>
+        <p>静态站能做什么、不能做什么，什么时候该换一台真正的服务器，以及我踩过的那些 build 失败。</p>
+      </a>
+      <a class="post-card card" href="#post-october-books">
+        <div class="meta"><span class="date">10.06</span><span class="cat">生活</span><span class="read">4 分钟</span></div>
+        <h2>十月读的三本闲书</h2>
+        <p>一本讲排版，一本讲城市，一本读到一半放下了。放下那本反而让我想得最多。</p>
+      </a>
+      <a class="post-card card" href="#post-subtitle-notes">
+        <div class="meta"><span class="date">08.02</span><span class="cat">折腾记录</span><span class="read">5 分钟</span></div>
+        <h2>字幕组式的笔记整理法</h2>
+        <p>打完时间轴再回想一遍内容。听起来很麻烦，但它是我少数能坚持下来的复习方式。</p>
+      </a>
+    </main>
+
+    <nav class="pager" aria-label="分页">
+      <span>上一页</span>
+      <a href="#posts" aria-current="page">1</a>
+      <span>下一页</span>
+    </nav>
+
+    <footer class="foot">
+      <p>© 2026 Essia</p>
+    </footer>
+
+
+
+
+
+</section>
+<section class="view page" data-view="tools" hidden>
+<section class="page-head">
+    <h1>小工具。</h1>
+    <p>现在只有这一个。都是自己用得上才做的，双击就能开，不登录、不联网、不埋统计。</p>
+  </section>
+
+  <main class="tools">
+    <a class="tool-card card" href="tools/wheel/index.html">
+      <span class="ico"><svg class="icon"><use href="icons.svg#ic-tabler-tools-outline"></use></svg></span>
+      <div>
+        <h2>抽奖转盘</h2>
+        <p>填上名字和权重，转盘替你做决定。支持音效开关、结果记录，手机上也能用。</p>
+      </div>
+      <div class="side">
+        <span class="tag on">已上线</span>
+        <span class="go">打开<svg class="icon"><use href="icons.svg#ic-tabler-arrow-right-outline"></use></svg></span>
+      </div>
+    </a>
+
+    <a class="tool-card card" href="#timeline">
+      <span class="ico"><svg class="icon"><use href="icons.svg#ic-tabler-clock-outline"></use></svg></span>
+      <div>
+        <h2>时间线</h2>
+        <p>按时间倒着排的记录：写过什么、改过什么、什么时候搬的家。</p>
+      </div>
+      <div class="side">
+        <span class="go">看看<svg class="icon"><use href="icons.svg#ic-tabler-arrow-right-outline"></use></svg></span>
+      </div>
+    </a>
+
+    <a class="tool-card card" href="#friends">
+      <span class="ico"><svg class="icon"><use href="icons.svg#ic-tabler-link-outline"></use></svg></span>
+      <div>
+        <h2>友链</h2>
+        <p>互相看得顺眼的站点。想交换的话，在关于页找到我的联系方式。</p>
+      </div>
+      <div class="side">
+        <span class="go">看看<svg class="icon"><use href="icons.svg#ic-tabler-arrow-right-outline"></use></svg></span>
+      </div>
+    </a>
+
+    <!-- 以后加工具：复制上面那张 <a class="tool-card card"> 整段，改图标、名字、链接 -->
+  </main>
+
+  <div class="tools-note">
+    <p><b>想做一个？</b>把想法丢给我也行 —— 能在一个 HTML 文件里解决的，我基本都会试试。</p>
+  </div>
+
+  <footer class="foot">
+    <p>© 2026 Essia</p>
+  </footer>
+</section>
+<section class="view page" data-view="timeline" hidden>
+<section class="page-head">
+  <h1>时间线。</h1>
+  <p>做过的事、换过的版本，按时间从近到远。加一条＝复制一个 <code>&lt;article class="tl-item"&gt;</code>。</p>
+</section>
+
+<main class="timeline">
+  <article class="tl-item">
+    <time>2026.12</time>
+    <div>
+      <h2>站点上线</h2>
+      <p>把这个站从设计稿变成真能打开的页面：侧边栏、随机头像、深浅色、评论。</p>
+    </div>
+  </article>
+  <article class="tl-item">
+    <time>2026.11</time>
+    <div>
+      <h2>开始写博客</h2>
+      <p>第一篇文章是转盘的制作记录，写着写着就停不下来了。</p>
+    </div>
+  </article>
+</main>
+
+  <footer class="foot">
+    <p>© 2026 Essia</p>
+  </footer>
+</section>
+<section class="view page" data-view="photos" hidden>
+<section class="page-head">
+  <h1>图集。</h1>
+  <p>照片和壁纸都在这里。照片放进 <code>assets/photos/</code>，壁纸放进 <code>assets/backgrounds/</code>，页面自动读取。</p>
+  <div class="gal-tabs" id="gal-tabs">
+    <button type="button" class="gal-tab on" data-gal="photos">照片 <small>0</small></button>
+    <button type="button" class="gal-tab" data-gal="wallpapers">壁纸 <small>0</small></button>
+  </div>
+</section>
+
+<div class="gal-pane" data-pane="photos">
+  <div class="gal-grid" id="photo-wall"></div>
+  <button type="button" class="gal-more" id="photos-more" hidden></button>
+</div>
+
+<div class="gal-pane" data-pane="wallpapers" hidden>
+  <div class="gal-grid walls" id="wallpaper-wall"></div>
+  <div class="gal-actions">
+    <button type="button" class="gal-more" id="wallpapers-more" hidden></button>
+    <button type="button" class="gal-btn" id="wallpapers-rand">
+      <svg class="icon"><use href="icons.svg#ic-tabler-refresh-outline"></use></svg>随机轮换
+    </button>
+  </div>
+</div>
+
+  <footer class="foot">
+    <p>© 2026 Essia</p>
+  </footer>
+</section>
+<section class="view page" data-view="moments" hidden>
+<section class="page-head">
+  <h1>说说。</h1>
+  <p>短一点的东西，想到就写。加一条＝复制一个 <code>&lt;article class="moment"&gt;</code>。</p>
+</section>
+
+<main class="moments">
+  <article class="moment">
+    <time>12.08</time>
+    <p>把导航挪到了侧边栏，又加了搜索和看板，顺手多了。</p>
+  </article>
+  <article class="moment">
+    <time>12.07</time>
+    <p>第一次给站点接评论，原来 giscus 只要四个参数。</p>
+  </article>
+</main>
+
+  <footer class="foot">
+    <p>© 2026 Essia</p>
+  </footer>
+</section>
+<section class="view page" data-view="friends" hidden>
+<section class="page-head">
+  <h1>友链。</h1>
+  <p>一些常去的站。加一个＝复制一个 <code>&lt;a class="friend"&gt;</code>。</p>
+</section>
+
+<main class="friends">
+  <a class="friend card" href="https://github.com/Essia1225">
+    <strong>Essia 的 GitHub</strong>
+    <span>这个站的源码在这里。</span>
+  </a>
+  <div class="friend card">
+    <strong>朋友的名字</strong>
+    <span>复制这一块，把名字和链接换掉。</span>
+  </div>
+</main>
+
+  <footer class="foot">
+    <p>© 2026 Essia</p>
+  </footer>
+</section>
+<section class="view page" data-view="post-wheel-in-40kb" hidden>
+<article>
+    <a class="back" href="#posts"><svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg>回文章列表</a>
+
+    <header class="post-head">
+      <div class="meta"><span class="date">11.28</span><span class="cat">折腾记录</span><span class="read">6 分钟</span></div>
+      <h1>把抽奖转盘写成 40KB 的纯前端</h1>
+      <p>不用框架、不用构建，把 canvas 和一点点状态管理塞进一个文件里，顺便聊聊为什么我越来越喜欢「一个文件能跑起来」。</p>
+    </header>
+
+    <div class="prose">
+      <p>起因很具体：朋友群里要抽个奖，几个在线转盘要么前贴片广告，要么要登录，要么点开就开始跳别的页面。我当时想，这东西不就是「画个圆、切几刀、转一下」吗。</p>
+
+      <h2>先定形状，再动手</h2>
+      <p>第一版我写成了卡片列表，手指一点就滚动抽奖 —— 能用，但没人觉得那是抽奖。转盘的核心不是随机，是「看着它转起来」的那几秒。所以第二版老老实实回到圆盘：canvas 画扇区，指针固定在顶部，转动的是整个画布。</p>
+
+      <h2>扇区边界最容易错</h2>
+      <p>n 个扇区，每个占 2π/n。听起来简单，但每个扇区的起止角都要跟坐标系对齐，否则会看到缝隙或者重叠。我的办法是先算好一个固定的角度数组，绘制时直接取，不在循环里现算：</p>
+
+      <pre><code>const arc = Math.PI * 2 / items.length;
+
+items.forEach((item, i) =&gt; {
+  const start = i * arc;
+  const end = start + arc;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, r, start, end);
+  ctx.closePath();
+  ctx.fillStyle = colors[i % colors.length];
+  ctx.fill();
+});</code></pre>
+
+      <p>让我 debug 到凌晨的是最后一格：当 <code>i = n - 1</code> 时，<code>end</code> 正好等于 2π，某些浏览器会把整圆当成 0 弧度画成一个完整圆盘。改成 <code>end = start + arc - 0.0001</code> 之后就稳了。</p>
+
+      <h2>我给自己定的几条规矩</h2>
+      <ul>
+        <li>不引依赖，双击 HTML 就能打开</li>
+        <li>体积控制在 50KB 以内，不压缩也读得懂</li>
+        <li>结果可复现：同一份奖品和权重，给同一个随机种子</li>
+        <li>手机竖屏能用，因为大家都是在群里点开的</li>
+      </ul>
+
+      <blockquote><p>权重不是给概率看的，是给「不甘心」看的 —— 转盘停下来之后，人会去数自己那一格有多大。</p></blockquote>
+
+      <h2>现在的样子</h2>
+      <p>写完之后我把它挂在 <code>/tools/wheel/</code> 下面，没上任何统计。音效还在调，Web Audio 的音量曲线比 CSS 动画难伺候多了。下一个版本大概会把奖品存进 localStorage，省得每次打开都要重新填。</p>
+    </div>
+
+    <div class="post-foot">
+      <span>标签</span>
+      <span class="tag wip">canvas</span>
+      <span class="tag wip">原生 JS</span>
+      <span class="tag wip">小工具</span>
+    </div>
+
+    <nav class="pager post-pager" aria-label="上一篇与下一篇">
+      <a class="card" href="#posts">
+        <small>← 上一篇</small>
+        <strong>用 Canvas 画一个能转的转盘</strong>
+      </a>
+      <a class="card next" href="#posts">
+        <small>下一篇 →</small>
+        <strong>GitHub Pages 免费托管的边界在哪</strong>
+      </a>
+    </nav>
+  </article>
+
+  <footer class="foot">
+    <p>© 2026 Essia</p>
+  </footer>
+</section>
+<section class="view page" data-view="post-github-pages-limits" hidden>
+<article>
+    <a class="back" href="#posts"><svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg>回文章列表</a>
+
+    <header class="post-head">
+      <div class="meta"><span class="date">11.12</span><span class="cat">技术</span><span class="read">8 分钟</span></div>
+      <h1>GitHub Pages 免费托管的边界在哪</h1>
+      <p>静态站能做什么、不能做什么，以及什么时候该换一台真正的服务器。</p>
+    </header>
+
+    <div class="prose"><p>GitHub Pages 是免费的，但免费的边界写得很清楚：只能托管静态文件，不能跑后端，构建次数也有上限。</p><h2>它够用在哪</h2><p>这个站五个页面加起来不到 300KB，纯手写，没有构建步骤，推上去就生效。对个人站来说，这已经足够。</p><h2>它不够用在哪</h2><p>评论、搜索这类需要存数据的功能，最后都得交给别的地方。所以我把评论计划交给 giscus（跑在 GitHub Discussions 上），搜索做成纯前端过滤 8 篇文章。</p></div>
+
+    <div class="post-foot">
+      <span>标签</span>
+      <span class="tag wip">canvas</span>
+      <span class="tag wip">原生 JS</span>
+      <span class="tag wip">小工具</span>
+    </div>
+
+    <nav class="pager post-pager" aria-label="上一篇与下一篇">
+      <a class="card" href="#posts">
+        <small>← 上一篇</small>
+        <strong>用 Canvas 画一个能转的转盘</strong>
+      </a>
+      <a class="card next" href="#posts">
+        <small>下一篇 →</small>
+        <strong>GitHub Pages 免费托管的边界在哪</strong>
+      </a>
+    </nav>
+  </article>
+
+  <footer class="foot">
+    <p>© 2026 Essia</p>
+  </footer>
+</section>
+<section class="view page" data-view="post-october-books" hidden>
+<article>
+    <a class="back" href="#posts"><svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg>回文章列表</a>
+
+    <header class="post-head">
+      <div class="meta"><span class="date">10.06</span><span class="cat">生活</span><span class="read">4 分钟</span></div>
+      <h1>十月读的三本闲书</h1>
+      <p>一本讲排版，一本讲城市，一本读到一半放下了。</p>
+    </header>
+
+    <div class="prose"><p>这个月读得慢，只读完两本半。</p><p>一本讲排版，看完才知道自己以前的行距有多随便；一本讲城市，写得像在散步；还有一本读到一半放下了，但放下之后反而想得更多。</p><blockquote><p>读不下去的书，有时候比读完的更值得留着。</p></blockquote></div>
+
+    <div class="post-foot">
+      <span>标签</span>
+      <span class="tag wip">canvas</span>
+      <span class="tag wip">原生 JS</span>
+      <span class="tag wip">小工具</span>
+    </div>
+
+    <nav class="pager post-pager" aria-label="上一篇与下一篇">
+      <a class="card" href="#posts">
+        <small>← 上一篇</small>
+        <strong>用 Canvas 画一个能转的转盘</strong>
+      </a>
+      <a class="card next" href="#posts">
+        <small>下一篇 →</small>
+        <strong>GitHub Pages 免费托管的边界在哪</strong>
+      </a>
+    </nav>
+  </article>
+
+  <footer class="foot">
+    <p>© 2026 Essia</p>
+  </footer>
+</section>
+<section class="view page" data-view="post-subtitle-notes" hidden>
+<article>
+    <a class="back" href="#posts"><svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg>回文章列表</a>
+
+    <header class="post-head">
+      <div class="meta"><span class="date">08.02</span><span class="cat">折腾记录</span><span class="read">5 分钟</span></div>
+      <h1>字幕组式的笔记整理法</h1>
+      <p>打完时间轴再回想一遍内容。听起来很麻烦，但它是我少数能坚持下来的复习方式。</p>
+    </header>
+
+    <div class="prose"><p>做字幕的时候要一帧一帧对时间轴，对完一遍，内容就记住了。</p><p>我把这个方法搬到笔记上：先记一遍，再按时间线整理一遍。麻烦，但这是我少数能坚持下来的复习方式。</p></div>
+
+    <div class="post-foot">
+      <span>标签</span>
+      <span class="tag wip">canvas</span>
+      <span class="tag wip">原生 JS</span>
+      <span class="tag wip">小工具</span>
+    </div>
+
+    <nav class="pager post-pager" aria-label="上一篇与下一篇">
+      <a class="card" href="#posts">
+        <small>← 上一篇</small>
+        <strong>用 Canvas 画一个能转的转盘</strong>
+      </a>
+      <a class="card next" href="#posts">
+        <small>下一篇 →</small>
+        <strong>GitHub Pages 免费托管的边界在哪</strong>
+      </a>
+    </nav>
+  </article>
+
+  <footer class="foot">
+    <p>© 2026 Essia</p>
+  </footer>
+</section>
+</div>
+</div>
+
+<div class="sb-menu" id="sb-menu" role="dialog" aria-label="关于 Essia">
+  <div class="sb-menu-card">
+  <p class="sb-name">Essia</p>
+  <p class="sb-bio">白天上班，晚上写代码，偶尔把折腾的过程写下来。<b>在学前端</b>，能写的不多，但愿意为一个小工具熬到半夜。</p>
+  <div class="tags sb-tags">
+    <span>前端学习中</span>
+    <span>工具控</span>
+    <span>二次元</span>
+    <span>CSS 爱好者</span>
+  </div>
+
+  <div class="sb-sec">
+    <h3>在做什么</h3>
+    <ul>
+      <li>学 <b>React</b>，最近卡在 useEffect 的依赖数组</li>
+      <li>写这个站的第二版，把每页拆成共用样式</li>
+      <li>调转盘的音效，音量曲线还没调顺</li>
+    </ul>
+  </div>
+
+  <div class="sb-sec">
+    <h3>在读什么</h3>
+    <ul>
+      <li><b>《设计中的设计》</b>，原研哉，剩下三分之一</li>
+      <li><b>《城市与狗》</b>，刚开头</li>
+      <li>《CSS 揭秘》，当工具书翻</li>
+    </ul>
+  </div>
+
+  <div class="sb-social">
+    <a href="https://github.com/Essia1225" target="_blank" rel="noopener noreferrer">
+      <svg class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.464-1.11-1.464-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.294 2.747-1.025 2.747-1.025.546 1.379.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.161 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
+      <span>GitHub</span>
+    </a>
+    <a href="#">
+      <svg class="icon"><use href="icons.svg#ic-tabler-mail-outline"></use></svg>
+      <span>邮箱</span>
+    </a>
+    <a href="rss.xml">
+      <svg class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6.18 15.64a2.18 2.18 0 1 1 0 4.36 2.18 2.18 0 0 1 0-4.36M4 4.44A15.56 15.56 0 0 1 19.56 20h-2.83A12.73 12.73 0 0 0 4 7.27V4.44m0 5.66a9.9 9.9 0 0 1 9.9 9.9h-2.83A7.07 7.07 0 0 0 4 12.93V10.1Z"/></svg>
+      <span>RSS</span>
+    </a>
+  </div>
+
+  <button class="sb-crop-btn" type="button" id="sb-crop">
+    <svg class="icon"><use href="icons.svg#ic-tabler-photo-outline"></use></svg>
+    <span>调整头像显示范围</span>
+  </button>
+
+  <button class="sb-crop-btn" type="button" id="sb-crop-reset">
+    <svg class="icon"><use href="icons.svg#ic-tabler-refresh-outline"></use></svg>
+    <span>恢复随机头像</span>
+  </button>
+
+  <button type="button" class="sb-now" data-now-open>最近在忙什么<svg class="icon"><use href="icons.svg#ic-tabler-arrow-right-outline"></use></svg></button>
+  </div>
+</div>
+
+<label class="sb-fab" for="sb" title="展开侧边栏" aria-label="展开侧边栏"><svg class="icon"><use href="icons.svg#ic-tabler-menu-outline"></use></svg></label>
+
+  <!-- ================= 头像弹窗：最近的事 =================
+       加一条＝复制下面一个 <li> 整段，改文字和图标。
+       图标可选：book（书）/ clock（钟）/ code（代码）/ star（星）。
+       ======================================================= -->
+  <div class="modal" id="now">
+    <a class="modal-bg" href="#" aria-label="关闭"></a>
+    <div class="modal-card" role="dialog" aria-labelledby="now-title">
+      <button class="modal-close" type="button" aria-label="关闭"><svg class="icon"><use href="icons.svg#ic-tabler-x-outline"></use></svg></button>
+      <p class="kicker">ようこそ</p>
+      <h2 id="now-title">最近在忙什么</h2>
+      <ul class="now-list">
+        <li>
+          <svg class="icon"><use href="icons.svg#ic-tabler-book-outline"></use></svg>
+          <span>在读 <b>《设计中的设计》</b>，原研哉，剩下三分之一。</span>
+        </li>
+        <li>
+          <svg class="icon"><use href="icons.svg#ic-tabler-clock-outline"></use></svg>
+          <span>在调首页的动画，想让光环转得再顺一点。</span>
+        </li>
+        <li>
+          <svg class="icon"><use href="icons.svg#ic-tabler-code-outline"></use></svg>
+          <span>把导航挪到了左边，抽奖转盘也搬去工具页了。</span>
+        </li>
+      </ul>
+      <p class="note">点空白处或 × 关掉。</p>
+    </div>
+  </div>
+
+<!-- ================= 图集全图浏览 ================= -->
+<div class="lightbox" id="lightbox" aria-hidden="true">
+  <div class="lb-bg" data-lb-close></div>
+  <button class="lb-close" type="button" data-lb-close aria-label="关闭">
+    <svg class="icon"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+  </button>
+  <button class="lb-nav prev" type="button" data-lb-prev aria-label="上一张">
+    <svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg>
+  </button>
+  <figure class="lb-stage"><img id="lb-img" alt="" /></figure>
+  <button class="lb-nav next" type="button" data-lb-next aria-label="下一张">
+    <svg class="icon"><use href="icons.svg#ic-tabler-arrow-right-outline"></use></svg>
+  </button>
+  <div class="lb-bar">
+    <span class="lb-count" id="lb-count"></span>
+    <button class="gal-btn" type="button" id="lb-set" hidden>设为壁纸</button>
+    <button class="gal-btn" type="button" id="lb-rand" hidden>随机轮换</button>
+  </div>
+</div>
+
+<!-- ================= 开场动画 ================= -->
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="intro-aura"><i></i><i></i></div>
+  <div class="intro-orbit"><i></i><i></i><i></i></div>
+  <span class="intro-spark" style="--x:18%;--y:64%;--d:.2s;--t:5.2s"></span>
+  <span class="intro-spark" style="--x:26%;--y:36%;--d:1.1s;--t:4.4s"></span>
+  <span class="intro-spark" style="--x:72%;--y:30%;--d:.6s;--t:5.8s"></span>
+  <span class="intro-spark" style="--x:80%;--y:62%;--d:1.6s;--t:4.8s"></span>
+  <span class="intro-spark" style="--x:60%;--y:78%;--d:2.2s;--t:5.4s"></span>
+  <span class="intro-spark" style="--x:40%;--y:20%;--d:2.8s;--t:4.6s"></span>
+  <div class="intro-inner">
+    <p class="intro-jp">ようこそ</p>
+    <p class="intro-logo" aria-label="Essia"><span>E</span><span>s</span><span>s</span><span>i</span><span>a</span></p>
+    <p class="intro-sub">在学前端，也做点小东西。</p>
+    <div class="intro-bar"><i></i></div>
+  </div>
+  <button class="intro-skip" id="intro-skip" type="button">跳过</button>
+</div>
+
+<!-- ================= 快捷方式右键菜单 ================= -->
+<div class="ctx" id="ctx" aria-hidden="true">
+  <button type="button" data-ctx="edit">编辑</button>
+  <button type="button" data-ctx="bigger">放大</button>
+  <button type="button" data-ctx="smaller">缩小</button>
+  <button type="button" data-ctx="delete">删除</button>
+</div>
+<input type="file" id="desk-file" accept="image/*" hidden />
+
+<!-- ================= 新建快捷方式 ================= -->
+<div class="da-panel" id="desk-add" aria-hidden="true">
+  <div class="da-bg" data-da-close></div>
+  <div class="da-box" role="dialog" aria-modal="true" aria-labelledby="da-title">
+    <div class="da-head">
+      <span class="da-kicker">新建</span>
+      <h2 id="da-title">快捷方式</h2>
+    </div>
+    <button type="button" class="da-x" data-da-close aria-label="关闭">
+      <svg class="icon"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+    </button>
+
+    <div class="da-preview">
+      <span class="da-pv-icon" id="da-pv-icon"></span>
+      <span class="da-pv-text">
+        <strong id="da-pv-name">新快捷方式</strong>
+        <small id="da-pv-href">还没填链接</small>
+      </span>
+    </div>
+
+    <label class="da-field">
+      <span>名字</span>
+      <input type="text" id="da-name" maxlength="10" placeholder="最多 10 个字，不填就用域名" autocomplete="off" />
+    </label>
+
+    <label class="da-field">
+      <span>链接</span>
+      <input type="text" id="da-href" maxlength="300" placeholder="https://… 或 #posts" autocomplete="off" spellcheck="false" />
+    </label>
+
+    <div class="da-chips" id="da-pages" aria-label="站内页面"></div>
+
+    <div class="da-sec">图标</div>
+    <div class="da-icons" id="da-icons"></div>
+    <button type="button" class="da-upload" id="da-upload">
+      <svg class="icon"><use href="icons.svg#ic-tabler-photo-outline"></use></svg>用自己的图片
+    </button>
+
+    <div class="da-actions">
+      <button type="button" class="da-cancel" data-da-close>取消</button>
+      <button type="button" class="da-ok" id="da-ok">添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 图片取景范围（图标 / 头像共用） ================= -->
+<div class="crop" id="crop" aria-hidden="true">
+  <div class="crop-bg" data-crop-close></div>
+  <div class="crop-box" role="dialog" aria-modal="true" aria-labelledby="crop-title">
+    <div class="crop-head">
+      <span class="crop-kicker">取景</span>
+      <h2 id="crop-title">选择显示范围</h2>
+    </div>
+    <button type="button" class="crop-x" data-crop-close aria-label="关闭">
+      <svg class="icon"><use href="icons.svg#ic-tabler-x-outline"></use></svg>
+    </button>
+    <div class="crop-stage" id="crop-stage">
+      <img id="crop-img" alt="" draggable="false" />
+    </div>
+    <label class="crop-zoom-row">
+      <span>缩放</span>
+      <input type="range" id="crop-zoom" min="100" max="260" step="1" value="100" aria-label="缩放" />
+    </label>
+    <p class="crop-hint" id="crop-hint">拖动图片，把想显示的那块放进框里</p>
+    <div class="crop-actions">
+      <button type="button" class="crop-cancel" data-crop-close>取消</button>
+      <button type="button" class="crop-ok" id="crop-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/list.js?v=20261209c"></script>
+<script src="js/site.js?v=20261209r" defer></script>
+<script>
+(function () {
+  // 跟随鼠标的星点（只在有指针的设备上，且不打扰「减少动态效果」的用户）
+  if (!window.matchMedia("(pointer:fine)").matches) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var last = 0;
+  document.addEventListener("pointermove", function (e) {
+    var now = performance.now();
+    if (now - last < 70) return;
+    last = now;
+    var s = document.createElement("span");
+    s.className = "cursor-star" + (Math.random() < 0.45 ? " blue" : "");
+    s.style.left = e.clientX + "px";
+    s.style.top = e.clientY + "px";
+    s.style.setProperty("--dx", (Math.random() * 26 - 13).toFixed(1) + "px");
+    s.style.setProperty("--dy", (Math.random() * 16 + 6).toFixed(1) + "px");
+    document.body.appendChild(s);
+    setTimeout(function () { s.remove(); }, 720);
+  }, { passive: true });
+})();
+</script>
+</body>
+</html>
+
+
+

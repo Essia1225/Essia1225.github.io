@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8" />
   <link rel="preload" href="fonts/zcool-kuaile.woff2" as="font" type="font/woff2" crossorigin />
-  <script>/* 首帧前定主题，避免深色模式下先白后黑的闪 */ (function(){try{var t=localStorage.getItem('essia-theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <script>/* 首帧前定主题，避免深色模式下先白后黑的闪 */ (function(){try{var t=localStorage.getItem('essia-theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('essia-clock-hidden')==='1')document.documentElement.classList.add('clock-hidden');var sn=localStorage.getItem('essia-season');if(sn==='sakura'||sn==='snow')document.documentElement.classList.add('season-'+sn);if(localStorage.getItem('essia-fx-glow')==='0')document.documentElement.classList.add('fx-no-glow');if(localStorage.getItem('essia-fx-meteor')==='0')document.documentElement.classList.add('fx-no-meteor');}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="dsh-design" content="web" />
 <title>首页 · Essia</title>
 <link rel="alternate" type="application/rss+xml" title="Essia 的赛博空间" href="rss.xml" />
 <link rel="stylesheet" href="css/tokens.css?v=20261209c" />
-<link rel="stylesheet" href="css/app.css?v=20261209r" />
+<link rel="stylesheet" href="css/app.css?v=20261210m" />
 <style>
 /* ===========================================================
    首页 · 二次元极简版（单屏、不滚动、左侧边栏）
@@ -36,6 +36,50 @@ body.single{height:100dvh;overflow:hidden}
   background:radial-gradient(circle,#C3E4FF 0%,rgba(195,228,255,0) 70%);
   animation:drift2 30s ease-in-out infinite alternate;
 }
+
+/* ---------- 特效开关 + 季节特效：樱花 / 雪（设置 → 特效） ---------- */
+html.fx-no-glow .glow,html.fx-no-glow .aurora,html.fx-no-glow .deco{display:none}
+.season{position:fixed;inset:0;z-index:6;pointer-events:none;overflow:hidden;display:none}
+html.season-sakura .season,html.season-snow .season{display:block}
+.season i{
+  position:absolute;left:var(--x);top:-8vh;display:block;
+  width:var(--s);height:var(--s);
+  animation-duration:var(--t);animation-delay:var(--d);
+  animation-timing-function:linear;animation-iteration-count:infinite;
+  will-change:transform;
+}
+html.season-sakura .season i{
+  background:#FFC2DE;border-radius:70% 0 70% 0;opacity:.9;
+  box-shadow:0 0 6px rgba(255,126,179,.4);
+  animation-name:sakuraFall;
+}
+html.season-snow .season i{
+  background:#fff;border-radius:50%;opacity:.95;
+  box-shadow:0 0 5px rgba(120,165,215,.55);
+  animation-name:snowFall;
+}
+html[data-theme="dark"].season-snow .season i{
+  box-shadow:0 0 8px rgba(255,255,255,.9);
+}
+@keyframes sakuraFall{
+  0%{transform:translate3d(0,-10vh,0) rotate(0deg);opacity:0}
+  10%{opacity:.9}
+  90%{opacity:.75}
+  100%{transform:translate3d(var(--drift),112vh,0) rotate(620deg);opacity:0}
+}
+@keyframes snowFall{
+  0%{transform:translate3d(0,-10vh,0);opacity:0}
+  10%{opacity:.95}
+  90%{opacity:.7}
+  100%{transform:translate3d(var(--drift),112vh,0);opacity:0}
+}
+@media (max-width:760px){
+  html.season-sakura .season i{box-shadow:none}
+  html.season-snow .season i{box-shadow:none}
+  html[data-theme="dark"].season-snow .season i{box-shadow:0 0 6px rgba(255,255,255,.8)}
+}
+@media (prefers-reduced-motion:reduce){.season{display:none!important}}
+
 @keyframes drift1{
   0%{transform:translate3d(0,0,0) scale(1)}
   100%{transform:translate3d(9vmax,6vmax,0) scale(1.14)}
@@ -194,6 +238,7 @@ html[data-theme="dark"] .hint b{color:var(--pink)}
 .kicker{font-size:var(--fs-xs);font-weight:700;letter-spacing:.16em;color:var(--pink-deep)}
 .modal-card h2{font-family:var(--font-display);font-size:var(--fs-h2);line-height:1.3;margin-top:2px}
 .now-list{margin-top:var(--s3)}
+.now-sub{margin-top:var(--s4);font-size:var(--fs-xs);font-weight:800;letter-spacing:.08em;color:var(--muted)}
 .now-list li{
   display:flex;gap:var(--s2);padding:11px 0;border-bottom:1px dashed rgba(46,43,79,.14);
   font-size:var(--fs-base);line-height:1.6;color:var(--muted);
@@ -216,7 +261,15 @@ html[data-theme="dark"] .hint b{color:var(--pink)}
   .deco.d5{left:26%;top:9%}
 }
 /* ---------- 桌面快捷方式 ---------- */
-.desktop{position:relative;flex:1;min-height:0;overflow:hidden;transition:filter .3s var(--ease),opacity .3s var(--ease)}
+.desktop{position:relative;flex:1;min-height:0;overflow:hidden;transition:filter .3s var(--ease),opacity .3s var(--ease),transform .3s var(--ease)}
+/* 两个圆里的「隐藏桌面图标」：只藏快捷方式，时钟和背景留着 */
+body.desk-hidden .desktop{
+  opacity:0;visibility:hidden;transform:translateY(8px) scale(.97);
+  pointer-events:none;
+  transition:opacity .28s var(--ease),transform .28s var(--ease),visibility 0s .28s;
+}
+/* 隐藏时钟：在设置面板里切换 */
+html.clock-hidden .home-clock{display:none}
 /* 首页右上角：新建快捷方式 */
 .home-add{
   position:absolute;top:var(--s4);right:var(--s4);z-index:7;
@@ -248,6 +301,14 @@ html[data-theme="dark"] .home-add:hover{background:rgba(255,126,179,.2);color:va
 }
 .desk-icon .icon{width:28px;height:28px}
 .desk-icon img{width:100%;height:100%;object-fit:cover;display:block}
+/* 安卓式文件夹：2×2 小格子预览 */
+.desk-icon.is-folder{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;padding:7px}
+.desk-icon.is-folder .mini{
+  border-radius:6px;display:grid;place-items:center;
+  background:rgba(255,126,179,.16);color:var(--pink-deep);
+}
+.desk-icon.is-folder .mini .icon{width:14px;height:14px}
+html[data-theme="dark"] .desk-icon.is-folder .mini{background:rgba(255,126,179,.22);color:var(--pink)}
 .desk-name{
   max-width:100%;font-size:12px;font-weight:700;color:var(--text);line-height:1.3;
   padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.66);
@@ -350,10 +411,24 @@ body.viewing .home-hero{display:none}
 .home-clock{
   font-size:clamp(32px,3.4vw,62px);font-weight:700;line-height:1;letter-spacing:.015em;
   color:var(--text);font-variant-numeric:tabular-nums;
-  text-shadow:0 4px 26px rgba(255,255,255,.45);
+  /* 白天模式是深色字，压在深色壁纸上会糊：贴边白描边把字托出来，远处光晕收小一点保持利落 */
+  text-shadow:
+    0 1px 0 rgba(255,255,255,.92),
+    0 0 2px rgba(255,255,255,.95),
+    0 0 6px rgba(255,255,255,.6),
+    0 3px 14px rgba(255,255,255,.35),
+    0 1px 2px rgba(29,27,58,.3);
   animation:dsIn .5s var(--ease-out) both;
 }
-html[data-theme="dark"] .home-clock{text-shadow:0 6px 30px rgba(0,0,0,.5)}
+/* 深色模式反相：浅色字配多层深色描边，压在亮壁纸上也有轮廓 */
+html[data-theme="dark"] .home-clock{
+  text-shadow:
+    0 1px 0 rgba(0,0,0,.5),
+    0 0 2px rgba(0,0,0,.6),
+    0 0 6px rgba(0,0,0,.45),
+    0 3px 14px rgba(0,0,0,.35),
+    0 1px 2px rgba(255,255,255,.22);
+}
 .desk-search{position:relative;width:min(640px,100%);display:none;margin-top:clamp(16px,3.4vh,30px);pointer-events:auto}
 .desk-search.open{display:block;animation:dsIn .3s var(--ease-spring) both}
 .ds-box{position:relative;width:100%}
@@ -400,6 +475,17 @@ html[data-theme="dark"] .ds-field{background:rgba(30,26,48,.66);border-color:rgb
 }
 .ds-chip:hover{background:var(--pink-soft);color:var(--pink-deep)}
 html[data-theme="dark"] .ds-chip{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.14)}
+/* 相关搜索：竖排一行一个词，悬停淡粉底 + 轻微右移 */
+.ds-related{display:flex;flex-direction:column;gap:1px}
+.ds-rel{
+  display:block;width:100%;text-align:left;border:none;cursor:pointer;
+  padding:9px 12px;border-radius:10px;
+  font-family:var(--font);font-size:var(--fs-sm);font-weight:600;color:var(--text);
+  background:none;
+  transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease),padding-left var(--dur) var(--ease);
+}
+.ds-rel:hover{background:var(--pink-soft);color:var(--pink-deep);padding-left:18px}
+html[data-theme="dark"] .ds-rel:hover{background:rgba(255,255,255,.1);color:var(--pink)}
 .ds-item{display:block;padding:10px 12px;border-radius:10px;color:var(--text)}
 .ds-item:hover{background:var(--pink-soft)}
 html[data-theme="dark"] .ds-item:hover{background:rgba(255,255,255,.1)}
@@ -644,6 +730,7 @@ html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-col
 </script>
 <div class="glow g1" aria-hidden="true"></div>
 <div class="glow g2" aria-hidden="true"></div>
+<div class="season" id="season" aria-hidden="true"></div>
 
 <div class="layout">
   <aside class="sidebar">
@@ -691,10 +778,10 @@ html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-col
       <h1>写的字。</h1>
       <p>建站以来攒下的笔记。技术的大多是踩坑记录，生活的大多是读过的书和搬过的家。</p>
       <div class="filters">
-        <a href="#posts" aria-current="page">全部 4</a>
-        <a href="#posts">技术 1</a>
-        <a href="#posts">折腾记录 2</a>
-        <a href="#posts">生活 1</a>
+        <a href="#posts" data-post-filter="all" aria-current="page">全部 4</a>
+        <a href="#posts" data-post-filter="技术">技术 1</a>
+        <a href="#posts" data-post-filter="折腾记录">折腾记录 2</a>
+        <a href="#posts" data-post-filter="生活">生活 1</a>
       </div>
     </section>
 
@@ -1094,24 +1181,6 @@ items.forEach((item, i) =&gt; {
     <span>CSS 爱好者</span>
   </div>
 
-  <div class="sb-sec">
-    <h3>在做什么</h3>
-    <ul>
-      <li>学 <b>React</b>，最近卡在 useEffect 的依赖数组</li>
-      <li>写这个站的第二版，把每页拆成共用样式</li>
-      <li>调转盘的音效，音量曲线还没调顺</li>
-    </ul>
-  </div>
-
-  <div class="sb-sec">
-    <h3>在读什么</h3>
-    <ul>
-      <li><b>《设计中的设计》</b>，原研哉，剩下三分之一</li>
-      <li><b>《城市与狗》</b>，刚开头</li>
-      <li>《CSS 揭秘》，当工具书翻</li>
-    </ul>
-  </div>
-
   <div class="sb-social">
     <a href="https://github.com/Essia1225" target="_blank" rel="noopener noreferrer">
       <svg class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.464-1.11-1.464-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.294 2.747-1.025 2.747-1.025.546 1.379.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.161 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
@@ -1153,18 +1222,34 @@ items.forEach((item, i) =&gt; {
       <button class="modal-close" type="button" aria-label="关闭"><svg class="icon"><use href="icons.svg#ic-tabler-x-outline"></use></svg></button>
       <p class="kicker">ようこそ</p>
       <h2 id="now-title">最近在忙什么</h2>
+      <h3 class="now-sub">在做什么</h3>
       <ul class="now-list">
         <li>
-          <svg class="icon"><use href="icons.svg#ic-tabler-book-outline"></use></svg>
-          <span>在读 <b>《设计中的设计》</b>，原研哉，剩下三分之一。</span>
+          <svg class="icon"><use href="icons.svg#ic-tabler-code-outline"></use></svg>
+          <span>学 <b>React</b>，最近卡在 useEffect 的依赖数组</span>
+        </li>
+        <li>
+          <svg class="icon"><use href="icons.svg#ic-tabler-tools-outline"></use></svg>
+          <span>写这个站的第二版，把每页拆成共用样式</span>
         </li>
         <li>
           <svg class="icon"><use href="icons.svg#ic-tabler-clock-outline"></use></svg>
-          <span>在调首页的动画，想让光环转得再顺一点。</span>
+          <span>调转盘的音效，音量曲线还没调顺</span>
+        </li>
+      </ul>
+      <h3 class="now-sub">在读什么</h3>
+      <ul class="now-list">
+        <li>
+          <svg class="icon"><use href="icons.svg#ic-tabler-book-outline"></use></svg>
+          <span><b>《设计中的设计》</b>，原研哉，剩下三分之一</span>
         </li>
         <li>
-          <svg class="icon"><use href="icons.svg#ic-tabler-code-outline"></use></svg>
-          <span>把导航挪到了左边，抽奖转盘也搬去工具页了。</span>
+          <svg class="icon"><use href="icons.svg#ic-tabler-book-outline"></use></svg>
+          <span><b>《城市与狗》</b>，刚开头</span>
+        </li>
+        <li>
+          <svg class="icon"><use href="icons.svg#ic-tabler-book-outline"></use></svg>
+          <span>《CSS 揭秘》，当工具书翻</span>
         </li>
       </ul>
       <p class="note">点空白处或 × 关掉。</p>
@@ -1291,7 +1376,7 @@ items.forEach((item, i) =&gt; {
 </div>
 
 <script src="assets/list.js?v=20261209c"></script>
-<script src="js/site.js?v=20261209r" defer></script>
+<script src="js/site.js?v=20261210m" defer></script>
 <script>
 (function () {
   // 跟随鼠标的星点（只在有指针的设备上，且不打扰「减少动态效果」的用户）

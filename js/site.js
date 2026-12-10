@@ -313,8 +313,23 @@
   var layers = [];
   var layerIdx = 0;
   var WP_KEY = 'essia-wallpaper';
+  var ROTATE_KEY = 'essia-wall-rotate';
   var bgList = [];
+  var bgPools = { wide: [], tall: [], commonWide: [], commonTall: [] };
   var bgTimer = null;
+  var currentWallSrc = '';
+
+  var BG_IMG_EXT = ['.jpg', '.png', '.webp', '.gif'];
+  var BG_VID_EXT = ['.mp4', '.webm'];
+
+  function isVideoSrc(src) { return /\.(mp4|webm)(\?|#|$)/i.test(src); }
+
+  /* 自动轮换开关：只管「要不要每 12 秒换一张」，不管换的时候随机选哪张 */
+  function rotateOn() {
+    var v = '1';
+    try { v = localStorage.getItem(ROTATE_KEY) || '1'; } catch (e) {}
+    return v !== '0';
+  }
 
   function readWallpaperPref() {
     try {
@@ -333,14 +348,17 @@
     stopRotation();
     if (!list || !list.length) return;
     var pool = list.slice();
-    var i = Math.floor(Math.random() * pool.length);
-    showWallpaper(pool[i]);
-    if (pool.length > 1) {
-      bgTimer = setInterval(function () {
-        i = (i + 1) % pool.length;
-        showWallpaper(pool[i]);
-      }, 12000);
+    var i = currentWallSrc ? pool.indexOf(currentWallSrc) : -1;
+    // 已经没有正在显示的壁纸（刚打开页面）才随机挑一张；有当前的就留着不动
+    if (i < 0) {
+      i = Math.floor(Math.random() * pool.length);
+      showWallpaper(pool[i]);
     }
+    if (!rotateOn() || pool.length < 2) return;
+    bgTimer = setInterval(function () {
+      i = (i + 1) % pool.length;
+      showWallpaper(pool[i]);
+    }, 12000);
   }
   function applyWallpaperPref() {
     var pref = readWallpaperPref();
@@ -362,15 +380,47 @@
     }
   }
 
+  function clearLayer(el) {
+    var v = el.querySelector('video');
+    if (v) { try { v.pause(); } catch (e) {} v.removeAttribute('src'); v.remove(); }
+    var front = el.querySelector('.wp-front');
+    var back = el.querySelector('.wp-back');
+    if (front) { front.innerHTML = ''; front.style.backgroundImage = ''; }
+    if (back) back.style.backgroundImage = '';
+  }
+
   function showWallpaper(url) {
     ensureLayers();
+    currentWallSrc = url;
     var layer = layers[layerIdx];
+    var prev = layers[1 - layerIdx];
     var back = layer.querySelector('.wp-back');
     var front = layer.querySelector('.wp-front');
 
+    clearLayer(layer);
+    layer.classList.remove('cover');
+
+    // 视频壁纸：直接 cover 铺满，跟着动
+    if (isVideoSrc(url)) {
+      layer.classList.add('cover');
+      var v = document.createElement('video');
+      v.className = 'wp-video';
+      v.src = url;
+      v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+      v.setAttribute('playsinline', '');
+      v.setAttribute('aria-hidden', 'true');
+      front.appendChild(v);
+      var act = v.play();
+      if (act && act.catch) act.catch(function () {});
+      layer.classList.add('on');
+      prev.classList.remove('on');
+      clearLayer(prev);
+      layerIdx = 1 - layerIdx;
+      return;
+    }
+
     back.style.backgroundImage = 'url("' + url + '")';
     front.style.backgroundImage = 'url("' + url + '")';
-    layer.classList.remove('cover');
 
     // 按图片宽高比决定：接近屏幕就铺满，差得多就用 contain + 模糊底
     var probe = new Image();
@@ -380,21 +430,86 @@
       var diff = Math.max(ir / vr, vr / ir);
       if (diff <= 1.5) layer.classList.add('cover');
       layer.classList.add('on');
-      layers[1 - layerIdx].classList.remove('on');
+      prev.classList.remove('on');
+      clearLayer(prev);
       layerIdx = 1 - layerIdx;
     };
-    probe.onerror = function () { layer.classList.add('on'); layerIdx = 1 - layerIdx; };
+    probe.onerror = function () { layer.classList.add('on'); prev.classList.remove('on'); layerIdx = 1 - layerIdx; };
     probe.src = url;
+  }
+
+  /* 探测单个壁纸：返回 {ok, portrait}。图用 Image，视频用 metadata */
+  function probeWall(url) {
+    return new Promise(function (resolve) {
+      if (isVideoSrc(url)) {
+        var v = document.createElement('video');
+        var done = false;
+        function finish(r) {
+          if (done) return;
+          done = true;
+          v.removeAttribute('src');
+          resolve(r);
+        }
+        v.preload = 'metadata';
+        v.muted = true;
+        v.onloadedmetadata = function () { finish({ ok: true, portrait: v.videoHeight >= v.videoWidth }); };
+        v.onerror = function () { finish({ ok: false }); };
+        setTimeout(function () { finish({ ok: false }); }, 9000);
+        v.src = url;
+      } else {
+        var img = new Image();
+        img.onload = function () { resolve({ ok: true, portrait: img.naturalHeight >= img.naturalWidth }); };
+        img.onerror = function () { resolve({ ok: false }); };
+        img.src = url;
+      }
+    });
+  }
+
+  /* 扫一个壁纸目录：1..12 每个序号依次试各扩展名，命中就停。
+     forceSide 用来强制整目录算横或竖（wide/ 和 tall/ 目录） */
+  function scanWallPool(dir, forceSide) {
+    var exts = BG_IMG_EXT.concat(BG_VID_EXT);
+    var tasks = [];
+    for (var n = 1; n <= MAX; n++) {
+      (function (i) {
+        tasks.push((function tryAt(k) {
+          if (k >= exts.length) return Promise.resolve(null);
+          return probeWall(dir + i + exts[k]).then(function (r) {
+            if (!r || !r.ok) return tryAt(k + 1);
+            return {
+              url: dir + i + exts[k],
+              portrait: forceSide === 'tall' ? true : forceSide === 'wide' ? false : r.portrait
+            };
+          });
+        })(0));
+      })(n);
+    }
+    return Promise.all(tasks).then(function (rs) { return rs.filter(Boolean); });
+  }
+
+  /* 当前方向该用哪一组：先看 wide/ tall/ 文件夹，再用根目录按宽高比自动分好的那半 */
+  function currentPool() {
+    var portrait = window.innerHeight > window.innerWidth;
+    var own = portrait ? bgPools.tall : bgPools.wide;
+    if (own.length) return own.map(function (x) { return x.url; });
+    var common = portrait ? bgPools.commonTall : bgPools.commonWide;
+    if (common.length) return common.map(function (x) { return x.url; });
+    return bgPools.wide.concat(bgPools.tall, bgPools.commonWide, bgPools.commonTall)
+      .map(function (x) { return x.url; });
   }
 
   (function wallpaper() {
     var BG = BASE + 'assets/backgrounds/';
 
-    function finish(list) {
-      bgList = list;
+    function finish() {
+      bgList = currentPool();
       applyWallpaperPref();
       window.essiaWallpaper = {
         list: function () { return bgList.slice(); },
+        all: function () {
+          return bgPools.wide.concat(bgPools.tall, bgPools.commonWide, bgPools.commonTall)
+            .map(function (x) { return x.url; });
+        },
         get: function () { return readWallpaperPref() || { mode: 'random' }; },
         set: function (url) {
           saveWallpaperPref({ mode: 'fixed', src: url });
@@ -409,14 +524,40 @@
       document.dispatchEvent(new CustomEvent('wallpaper-ready'));
     }
 
-    // 图直接放 assets/backgrounds/ 就行，横竖由宽高比自动判断
-    listFor(BG, 'backgrounds', ['.jpg', '.gif']).then(function (list) {
-      if (list.length) { finish(list); return; }
-      // 兼容以前分好的 wide / tall 目录
-      Promise.all([
-        listFor(BG + 'wide/', 'wide', ['.jpg', '.gif']),
-        listFor(BG + 'tall/', 'tall', ['.jpg', '.gif'])
-      ]).then(function (res) { finish(res[0].concat(res[1])); });
+    // 清单优先：list.js 里写了文件名就照清单来，没写就按 1..12 探测
+    function pool(dir, key, side) {
+      if (MANIFEST[key] && MANIFEST[key].length) {
+        return Promise.resolve(MANIFEST[key].map(function (n) {
+          return { url: dir + n, portrait: side === 'tall' };
+        }));
+      }
+      return scanWallPool(dir, side);
+    }
+
+    Promise.all([
+      pool(BG, 'backgrounds', null),
+      pool(BG + 'wide/', 'wide', 'wide'),
+      pool(BG + 'tall/', 'tall', 'tall')
+    ]).then(function (res) {
+      bgPools.wide = res[1];
+      bgPools.tall = res[2];
+      // 根目录的图自动按宽高比分流：横的给电脑，竖的给手机
+      bgPools.commonWide = res[0].filter(function (x) { return !x.portrait; });
+      bgPools.commonTall = res[0].filter(function (x) { return x.portrait; });
+      finish();
+    });
+
+    // 转屏 / 改窗口大小：方向变了就换池
+    var resizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        var next = currentPool();
+        if (next.join('|') === bgList.join('|')) return;
+        bgList = next;
+        applyWallpaperPref();
+        document.dispatchEvent(new CustomEvent('wallpaper-ready'));
+      }, 400);
     });
   })();
 
@@ -723,33 +864,44 @@
     if (sb) sb.addEventListener('change', close);
   })();
 
-  /* ---------------- 回到桌面按钮（侧栏收起时跟着出现） ---------------- */
-  (function homeFab() {
+  /* ---------------- 隐藏桌面图标圆（原来回桌面那个位置） ---------------- */
+  (function deskHideFab() {
     var fab = document.querySelector('.sb-fab');
     if (!fab || document.querySelector('.home-fab')) return;
-    var a = make('a', 'home-fab');
-    a.href = '#home';
-    a.title = '回到桌面';
-    a.setAttribute('aria-label', '回到桌面');
-    a.innerHTML = '<svg class="icon"><use href="' + BASE + 'icons.svg#ic-tabler-home-outline"></use></svg>';
-    fab.parentNode.insertBefore(a, fab.nextSibling);
-  })();
-
-  /* ---------------- 搜索圆（侧栏收起时和回桌面圆排在同一行） ---------------- */
-  (function searchFab() {
-    var fab = document.querySelector('.sb-fab');
-    if (!fab || document.querySelector('.search-fab')) return;
-    var b = make('button', 'search-fab');
+    var b = make('button', 'home-fab');
     b.type = 'button';
-    b.title = '搜索';
-    b.setAttribute('aria-label', '搜索');
-    b.innerHTML = '<svg class="icon"><use href="' + BASE + 'icons.svg#ic-tabler-search-outline"></use></svg>';
+    b.innerHTML = '<svg class="icon"><use href="' + BASE + 'icons.svg#ic-tabler-eye-off-outline"></use></svg>';
+    function paint(hidden) {
+      b.classList.toggle('on', hidden);
+      var label = hidden ? '显示桌面图标' : '隐藏桌面图标';
+      b.title = label;
+      b.setAttribute('aria-label', label);
+      b.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+      var use = b.querySelector('use');
+      if (use) use.setAttribute('href', BASE + 'icons.svg#' + (hidden ? 'ic-tabler-eye-outline' : 'ic-tabler-eye-off-outline'));
+    }
+    paint(false);
     b.addEventListener('click', function () {
-      if (window.essiaDesk && document.getElementById('desk-search')) { window.essiaDesk.search(); return; }
-      var btn = document.querySelector('.search-btn');
-      if (btn) btn.click();
+      var hidden = !document.body.classList.contains('desk-hidden');
+      document.body.classList.toggle('desk-hidden', hidden);
+      paint(hidden);
     });
     fab.parentNode.insertBefore(b, fab.nextSibling);
+  })();
+
+  /* ---------------- 回到主页圆（只在内容页出现，和「隐藏桌面」圆互斥） ---------------- */
+  (function backFab() {
+    var fab = document.querySelector('.sb-fab');
+    if (!fab || document.querySelector('.back-fab')) return;
+    var home = document.querySelector('.home-fab');
+    var anchor = home || fab;
+    var b = make('button', 'back-fab');
+    b.type = 'button';
+    b.title = '回到主页';
+    b.setAttribute('aria-label', '回到主页');
+    b.innerHTML = '<svg class="icon"><use href="' + BASE + 'icons.svg#ic-tabler-home-outline"></use></svg>';
+    b.addEventListener('click', function () { location.hash = '#home'; });
+    anchor.parentNode.insertBefore(b, anchor.nextSibling);
   })();
 
   /* ---------------- 设置面板（全站） ---------------- */
@@ -782,6 +934,86 @@
     });
   }
 
+  /* ---------------- 特效：季节（樱花/雪）、背景光晕、流星 ---------------- */
+  function saveSeason(v) {
+    try { localStorage.setItem('essia-season', v); } catch (err) {}
+    document.documentElement.classList.remove('season-sakura', 'season-snow');
+    if (v === 'sakura' || v === 'snow') document.documentElement.classList.add('season-' + v);
+    seasonRender();
+    paintSeason();
+    window.toast(v === 'sakura' ? '樱花飘落中' : v === 'snow' ? '下雪了' : '季节特效已关闭');
+  }
+
+  function paintSeason() {
+    var seg = document.getElementById('set-season');
+    if (!seg) return;
+    var html = document.documentElement;
+    var cur = html.classList.contains('season-sakura') ? 'sakura'
+      : html.classList.contains('season-snow') ? 'snow' : 'none';
+    Array.prototype.forEach.call(seg.querySelectorAll('[data-season]'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-season') === cur);
+    });
+  }
+
+  function toggleFx(kind) {
+    var cls = kind === 'glow' ? 'fx-no-glow' : 'fx-no-meteor';
+    var key = kind === 'glow' ? 'essia-fx-glow' : 'essia-fx-meteor';
+    var html = document.documentElement;
+    var hidden = !html.classList.contains(cls);
+    html.classList.toggle(cls, hidden);
+    try { localStorage.setItem(key, hidden ? '0' : '1'); } catch (err) {}
+    paintFx();
+    var name = kind === 'glow' ? '背景光晕与星点' : '流星';
+    window.toast(name + (hidden ? '已关闭' : '已开启'));
+  }
+
+  function paintFx() {
+    var g = document.getElementById('set-fx-glow');
+    var m = document.getElementById('set-fx-meteor');
+    var html = document.documentElement;
+    var glowOff = html.classList.contains('fx-no-glow');
+    var meteorOff = html.classList.contains('fx-no-meteor');
+    if (g) { g.textContent = glowOff ? '关闭' : '开启'; g.classList.toggle('on', !glowOff); }
+    if (m) { m.textContent = meteorOff ? '关闭' : '开启'; m.classList.toggle('on', !meteorOff); }
+  }
+
+  function seasonRender() {
+    var box = document.getElementById('season');
+    if (!box) return;
+    var html = document.documentElement;
+    var mode = html.classList.contains('season-sakura') ? 'sakura'
+      : html.classList.contains('season-snow') ? 'snow' : '';
+    box.innerHTML = '';
+    if (!mode) return;
+    var n = mode === 'sakura' ? 18 : 28;
+    var out = '';
+    for (var i = 0; i < n; i++) {
+      var x = (Math.random() * 100).toFixed(1);
+      var d = (Math.random() * 12).toFixed(1);
+      var t = (mode === 'sakura' ? 9 + Math.random() * 8 : 7 + Math.random() * 7).toFixed(1);
+      var s = (mode === 'sakura' ? 7 + Math.random() * 5 : 3 + Math.random() * 4).toFixed(1);
+      var drift = (Math.random() * 180 - 90).toFixed(0);
+      out += '<i style="--x:' + x + '%;--d:' + d + 's;--t:' + t + 's;--s:' + s + 'px;--drift:' + drift + 'px"></i>';
+    }
+    box.innerHTML = out;
+  }
+
+  function paintClockBtn() {
+    var btn = document.getElementById('set-clock');
+    if (!btn) return;
+    var hidden = document.documentElement.classList.contains('clock-hidden');
+    btn.textContent = hidden ? '隐藏' : '显示';
+    btn.classList.toggle('on', !hidden);
+  }
+
+  function paintRotate() {
+    var btn = document.getElementById('set-wall-rotate');
+    if (!btn) return;
+    var on = rotateOn();
+    btn.textContent = on ? '开启' : '关闭';
+    btn.classList.toggle('on', on);
+  }
+
   function openSettings() {
     var panel = document.getElementById('set-panel');
     if (!panel) {
@@ -791,6 +1023,7 @@
         '<div class="set-bg" data-close></div>' +
         '<div class="set-box">' +
           '<h2>设置</h2>' +
+          '<div class="set-group">基础</div>' +
           '<div class="set-row"><span>搜索引擎</span><div class="set-seg" id="set-engines">' +
             '<button type="button" data-engine="bing">Bing</button>' +
             '<button type="button" data-engine="google">Google</button>' +
@@ -801,8 +1034,18 @@
             '<button type="button" data-desk-mode="grid">网格</button>' +
             '<button type="button" data-desk-mode="free">自由</button>' +
           '</div></div>' +
-          '<div class="set-row"><span>开场动画</span><button type="button" class="set-btn" id="set-intro">下次完整播放</button></div>' +
+          '<div class="set-row"><span>首页时钟</span><button type="button" class="set-btn" id="set-clock">显示</button></div>' +
           '<div class="set-row"><span>桌面快捷方式</span><button type="button" class="set-btn" id="set-desk-reset">恢复默认</button></div>' +
+          '<div class="set-row"><span>壁纸自动轮换</span><button type="button" class="set-btn" id="set-wall-rotate">开启</button></div>' +
+          '<div class="set-group">特效</div>' +
+          '<div class="set-row"><span>季节特效</span><div class="set-seg" id="set-season">' +
+            '<button type="button" data-season="none">无</button>' +
+            '<button type="button" data-season="sakura">樱花</button>' +
+            '<button type="button" data-season="snow">雪</button>' +
+          '</div></div>' +
+          '<div class="set-row"><span>背景光晕与星点</span><button type="button" class="set-btn" id="set-fx-glow">开启</button></div>' +
+          '<div class="set-row"><span>流星</span><button type="button" class="set-btn" id="set-fx-meteor">开启</button></div>' +
+          '<div class="set-row"><span>开场动画</span><button type="button" class="set-btn" id="set-intro">下次完整播放</button></div>' +
           '<p class="set-hint">桌面空白处右键打开搜索；首页右上角「+」新建快捷方式；拖动图标换位置，右键图标可以编辑或删除。</p>' +
           '<div class="set-stats"></div>' +
           '<button type="button" class="set-close" data-close>关闭</button>' +
@@ -829,7 +1072,42 @@
         }
         if (e.target.id === 'set-intro') {
           try { localStorage.removeItem('essia-intro'); } catch (err) {}
-          window.toast('下次打开首页会完整播放开场');
+          var ib = e.target;
+          if (!ib._w) ib._w = ib.offsetWidth;
+          ib.style.minWidth = ib._w + 'px';
+          clearTimeout(ib._t);
+          ib.classList.remove('done');
+          void ib.offsetWidth;                 /* 重新触发动画 */
+          ib.classList.add('done');
+          ib.textContent = '已设置 ✓';
+          ib._t = setTimeout(function () {
+            ib.classList.remove('done');
+            ib.textContent = '下次完整播放';
+          }, 1500);
+          return;
+        }
+        if (e.target.id === 'set-clock') {
+          var off = document.documentElement.classList.toggle('clock-hidden');
+          try { localStorage.setItem('essia-clock-hidden', off ? '1' : '0'); } catch (err) {}
+          paintClockBtn();
+          window.toast(off ? '首页时钟已隐藏' : '首页时钟已显示');
+          return;
+        }
+        var sea = e.target.closest('[data-season]');
+        if (sea) { saveSeason(sea.getAttribute('data-season')); return; }
+        if (e.target.id === 'set-fx-glow') { toggleFx('glow'); return; }
+        if (e.target.id === 'set-fx-meteor') { toggleFx('meteor'); return; }
+        if (e.target.id === 'set-wall-rotate') {
+          var rot = !rotateOn();
+          try { localStorage.setItem(ROTATE_KEY, rot ? '1' : '0'); } catch (err) {}
+          paintRotate();
+          if (rot) {
+            saveWallpaperPref({ mode: 'random' });
+            startRotation(bgList);
+          } else {
+            stopRotation();
+          }
+          window.toast(rot ? '壁纸会自动轮换' : '壁纸停在当前这张');
           return;
         }
         if (e.target.id === 'set-desk-reset') {
@@ -841,6 +1119,10 @@
     }
     paintEngines();
     paintDeskMode();
+    paintClockBtn();
+    paintSeason();
+    paintFx();
+    paintRotate();
     var statsEl = panel.querySelector('.set-stats');
     if (statsEl) statsEl.innerHTML = statsHtml();
     panel.classList.add('open');
@@ -872,8 +1154,11 @@
         : '还没有壁纸。把图放进 <code>assets/backgrounds/</code>，刷新就会出现。') + '</p>';
     } else {
       box.innerHTML = list.slice(0, GAL_PREVIEW).map(function (src, i) {
+        var media = isVideoSrc(src)
+          ? '<video src="' + src + '" muted preload="metadata" playsinline></video><i class="ph-tag">视频</i>'
+          : '<img src="' + src + '" alt="" loading="lazy">';
         return '<button type="button" class="ph-item" data-gal-open="' + kind + '" data-index="' + i + '" aria-label="查看大图">' +
-          '<img src="' + src + '" alt="" loading="lazy"></button>';
+          media + '</button>';
       }).join('');
     }
     var more = document.getElementById(kind === 'photos' ? 'photos-more' : 'wallpapers-more');
@@ -904,7 +1189,7 @@
     function render() {
       var api = window.essiaWallpaper;
       if (!api) return;
-      galWalls = api.list();
+      galWalls = api.all ? api.all() : api.list();
       galRender('wallpapers', galWalls);
     }
 
@@ -928,6 +1213,7 @@
     var nextBtn = lb.querySelector('[data-lb-next]');
     var kind = 'photos';
     var index = 0;
+    var lbVideo = null;
 
     function listOf(k) { return k === 'wallpapers' ? galWalls : galPhotos; }
 
@@ -935,8 +1221,34 @@
       var list = listOf(kind);
       if (!list.length) return;
       index = (index % list.length + list.length) % list.length;
-      img.src = list[index];
-      img.alt = (kind === 'wallpapers' ? '壁纸 ' : '照片 ') + (index + 1);
+      var src = list[index];
+      if (isVideoSrc(src)) {
+        img.hidden = true;
+        img.removeAttribute('src');
+        if (!lbVideo) {
+          lbVideo = document.createElement('video');
+          lbVideo.className = 'lb-video';
+          lbVideo.controls = true;
+          lbVideo.loop = true;
+          lbVideo.muted = true;
+          lbVideo.playsInline = true;
+          lbVideo.setAttribute('playsinline', '');
+          img.parentNode.appendChild(lbVideo);
+        }
+        lbVideo.hidden = false;
+        if (lbVideo.getAttribute('src') !== src) lbVideo.src = src;
+        var pr = lbVideo.play();
+        if (pr && pr.catch) pr.catch(function () {});
+      } else {
+        if (lbVideo) {
+          lbVideo.hidden = true;
+          try { lbVideo.pause(); } catch (e) {}
+          lbVideo.removeAttribute('src');
+        }
+        img.hidden = false;
+        img.src = src;
+        img.alt = (kind === 'wallpapers' ? '壁纸 ' : '照片 ') + (index + 1);
+      }
       counter.textContent = (index + 1) + ' / ' + list.length;
       var multi = list.length > 1;
       prevBtn.hidden = !multi;
@@ -1011,8 +1323,17 @@
 
   /* ---------------- 桌面快捷方式 ---------------- */
   var DESK_KEY = 'essia-shortcuts';
-  var DESK_VERSION = 4;
+  var DESK_VERSION = 6;
+  // 安卓式文件夹里的固定几项：站内页面走 hash，其余调函数
+  var FOLDER_ITEMS = [
+    { name: '文章', href: '#posts', icon: 'ic-tabler-book-outline' },
+    { name: '工具', href: '#tools', icon: 'ic-tabler-tools-outline' },
+    { name: '图集', href: '#photos', icon: 'ic-tabler-photo-outline' },
+    { name: '切换主题', action: 'theme', icon: 'ic-tabler-moon-outline' },
+    { name: '设置', action: 'settings', icon: 'ic-tabler-settings-outline' }
+  ];
   var DESK_DEFAULTS = [
+    { id: 'folder-main', name: '常用', type: 'folder', items: FOLDER_ITEMS, icon: '' },
     { id: 'bilibili', name: 'bilibili', href: 'https://www.bilibili.com/', icon: 'bilibili' }
   ];
   var SITE_PAGES = [
@@ -1074,12 +1395,57 @@
     });
   }
 
-  function deskRepack(items, w) {
-    var cols = Math.max(1, Math.min(4, Math.floor((w - 24) / 112)));
+  /* ---------------- 桌面网格：图标一律落在格子里，不重叠、不出边界 ---------------- */
+  var DESK_PITCH = { x: 112, y: 116, ox: 16, oy: 200 };
+  function deskGrid() {
+    var root = document.getElementById('desktop');
+    var w = root ? root.clientWidth : 800;
+    var h = root ? root.clientHeight : 600;
+    var cols = Math.max(1, Math.floor((w - 24) / DESK_PITCH.x));
+    var rows = Math.max(1, Math.floor((h - DESK_PITCH.oy - 8) / DESK_PITCH.y) + 1);
+    return { cols: cols, rows: rows };
+  }
+  function deskSlotOf(it) {
+    var g = deskGrid();
+    var c = Math.round(((it.x || DESK_PITCH.ox) - DESK_PITCH.ox) / DESK_PITCH.x);
+    var r = Math.round(((it.y || DESK_PITCH.oy) - DESK_PITCH.oy) / DESK_PITCH.y);
+    return {
+      c: Math.max(0, Math.min(g.cols - 1, c)),
+      r: Math.max(0, Math.min(g.rows - 1, r))
+    };
+  }
+  function deskPosOf(slot) {
+    return {
+      x: DESK_PITCH.ox + slot.c * DESK_PITCH.x,
+      y: DESK_PITCH.oy + slot.r * DESK_PITCH.y
+    };
+  }
+  /* 目标格被占时按曼哈顿距离找最近的空格 */
+  function deskFreeSlot(wantC, wantR, exceptId) {
+    var g = deskGrid();
+    var used = {};
+    (deskState ? deskState.items : []).forEach(function (it) {
+      if (it.id === exceptId) return;
+      var s = deskSlotOf(it);
+      used[s.c + ':' + s.r] = 1;
+    });
+    if (!used[wantC + ':' + wantR]) return { c: wantC, r: wantR };
+    var best = null, bestD = Infinity;
+    for (var r = 0; r < g.rows; r++) {
+      for (var c = 0; c < g.cols; c++) {
+        if (used[c + ':' + r]) continue;
+        var dd = Math.abs(c - wantC) + Math.abs(r - wantR);
+        if (dd < bestD) { bestD = dd; best = { c: c, r: r }; }
+      }
+    }
+    return best || { c: wantC, r: wantR };
+  }
+
+  function deskRepack(items) {
+    var g = deskGrid();
     return items.map(function (it, i) {
-      it.x = 16 + (i % cols) * 112;
-      // 从时钟/搜索条下面开始排
-      it.y = 200 + Math.floor(i / cols) * 116;
+      it.x = DESK_PITCH.ox + (i % g.cols) * DESK_PITCH.x;
+      it.y = DESK_PITCH.oy + Math.floor(i / g.cols) * DESK_PITCH.y;
       return it;
     });
   }
@@ -1089,13 +1455,25 @@
     return base + Math.round((v - base) / pitch) * pitch;
   }
   function deskSnapAll() {
-    var root = document.getElementById('desktop');
-    if (!root) return;
-    var maxX = Math.max(4, root.clientWidth - 110);
-    var maxY = Math.max(4, root.clientHeight - 110);
+    if (!deskState) return;
+    var g = deskGrid();
+    var used = {};
     deskState.items.forEach(function (it) {
-      it.x = Math.min(maxX, Math.max(4, deskSnapVal(it.x || 16, 16, 112)));
-      it.y = Math.min(maxY, Math.max(4, deskSnapVal(it.y || 200, 200, 116)));
+      var s = deskSlotOf(it);
+      if (used[s.c + ':' + s.r]) {
+        // 撞格了就找第一个空格，保证切换模式后也不会叠在一起
+        var got = null;
+        for (var r = 0; r < g.rows && !got; r++) {
+          for (var c = 0; c < g.cols; c++) {
+            if (!used[c + ':' + r]) { got = { c: c, r: r }; break; }
+          }
+        }
+        if (got) s = got;
+      }
+      used[s.c + ':' + s.r] = 1;
+      var p = deskPosOf(s);
+      it.x = p.x;
+      it.y = p.y;
     });
   }
 
@@ -1103,12 +1481,17 @@
     var root = document.getElementById('desktop');
     var w = root ? root.clientWidth : 0;
     if (!w) w = 800;
-    // 默认只放一个 bilibili，摆在时钟下方居中
-    var items = DESK_DEFAULTS.map(function (d) {
+    var g = deskGrid();
+    var n = DESK_DEFAULTS.length;
+    var startCol = Math.max(0, Math.floor((g.cols - n) / 2));
+    // 默认放「常用文件夹 + bilibili」，按网格居中摆第一行
+    var items = DESK_DEFAULTS.map(function (d, i) {
+      var p = deskPosOf({ c: Math.min(g.cols - 1, startCol + i), r: 0 });
       return {
-        id: d.id, name: d.name, href: d.href, icon: d.icon,
-        x: Math.max(16, Math.round((w - 94) / 2)),
-        y: 220,
+        id: d.id, name: d.name, href: d.href || '', icon: d.icon || '',
+        type: d.type || 'link', items: d.items || null,
+        x: p.x,
+        y: p.y,
         size: 64
       };
     });
@@ -1116,21 +1499,18 @@
   }
   // 找第一个空着的网格位，新图标不会叠在别人身上
   function deskNextSlot() {
-    var root = document.getElementById('desktop');
-    var w = root ? root.clientWidth : 800;
-    var cols = Math.max(1, Math.min(4, Math.floor((w - 24) / 112)));
+    var g = deskGrid();
     var used = {};
     (deskState ? deskState.items : []).forEach(function (it) {
-      var c = Math.round(((it.x || 16) - 16) / 112);
-      var r = Math.round(((it.y || 200) - 200) / 116);
-      if (isFinite(c) && isFinite(r) && c >= 0 && c < cols && r >= 0) used[c + ':' + r] = 1;
+      var s = deskSlotOf(it);
+      used[s.c + ':' + s.r] = 1;
     });
-    for (var r = 0; r < 24; r++) {
-      for (var c = 0; c < cols; c++) {
-        if (!used[c + ':' + r]) return { x: 16 + c * 112, y: 200 + r * 116 };
+    for (var r = 0; r < g.rows; r++) {
+      for (var c = 0; c < g.cols; c++) {
+        if (!used[c + ':' + r]) return deskPosOf({ c: c, r: r });
       }
     }
-    return { x: 16, y: 200 };
+    return deskPosOf({ c: 0, r: 0 });
   }
 
   // 只补协议，不改用户写的相对路径 / 站内 hash
@@ -1611,11 +1991,34 @@
     var mode = deskMode();
     root.classList.toggle('free', mode === 'free');
     root.innerHTML = '';
+    var usedSlots = {};
     deskState.items.forEach(function (it) {
-      var p = { x: it.x || 16, y: it.y || 72 };
+      // 渲染前按网格归位；历史数据跑偏、或两个图标撞在同一格时自动挪到最近的空格
+      var slot = deskSlotOf(it);
+      if (usedSlots[slot.c + ':' + slot.r]) {
+        var gg = deskGrid();
+        var got = null;
+        for (var rr = 0; rr < gg.rows && !got; rr++) {
+          for (var cc = 0; cc < gg.cols; cc++) {
+            if (!usedSlots[cc + ':' + rr]) { got = { c: cc, r: rr }; break; }
+          }
+        }
+        if (got) slot = got;
+      }
+      usedSlots[slot.c + ':' + slot.r] = 1;
+      var p = deskPosOf(slot);
+      it.x = p.x;
+      it.y = p.y;
       var a = document.createElement('a');
-      a.className = 'desk-item';
-      a.href = it.href;
+      var isFolder = it.type === 'folder';
+      a.className = 'desk-item' + (isFolder ? ' is-folder' : '');
+      if (isFolder) {
+        a.setAttribute('role', 'button');
+        a.tabIndex = 0;
+        a.dataset.folder = '1';
+      } else {
+        a.href = it.href;
+      }
       a.draggable = false;
       a.addEventListener('dragstart', function (e) { e.preventDefault(); });
       a.dataset.id = it.id;
@@ -1624,10 +2027,14 @@
       a.style.width = (it.size + 30) + 'px';
 
       var icon = document.createElement('span');
-      icon.className = 'desk-icon';
+      icon.className = 'desk-icon' + (isFolder ? ' is-folder' : '');
       icon.style.width = it.size + 'px';
       icon.style.height = it.size + 'px';
-      if (it.img) {
+      if (isFolder) {
+        icon.innerHTML = (it.items || []).slice(0, 4).map(function (f) {
+          return '<i class="mini"><svg class="icon"><use href="' + BASE + 'icons.svg#' + f.icon + '"></use></svg></i>';
+        }).join('');
+      } else if (it.img) {
         var im = document.createElement('img');
         im.src = it.img;
         im.alt = '';
@@ -1643,6 +2050,15 @@
 
       a.appendChild(icon);
       a.appendChild(name);
+      if (isFolder) {
+        a.addEventListener('click', function (e) {
+          e.preventDefault();
+          folderOpen(it);
+        });
+        a.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); folderOpen(it); }
+        });
+      }
       root.appendChild(a);
     });
     // 交错弹出
@@ -1658,10 +2074,53 @@
     }, all.length * 45 + 700);
   }
 
+  /* ---------------- 桌面文件夹：点开弹出里面的快捷方式（安卓式） ---------------- */
+  var folderEl = null;
+  function folderClose() {
+    if (folderEl) folderEl.classList.remove('open');
+  }
+  function folderOpen(item) {
+    if (!folderEl) {
+      folderEl = document.createElement('div');
+      folderEl.className = 'folder-pop';
+      folderEl.id = 'folder-pop';
+      document.body.appendChild(folderEl);
+      folderEl.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-folder-item]');
+        if (b) {
+          var href = b.getAttribute('data-href');
+          var act = b.getAttribute('data-act');
+          folderClose();
+          if (href) { location.hash = href; return; }
+          if (act === 'theme') { switchTheme(); return; }
+          if (act === 'settings') { openSettings(); return; }
+          return;
+        }
+        if (!e.target.closest('.folder-card')) folderClose();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') folderClose();
+      });
+    }
+    folderEl.innerHTML = '<div class="folder-card" role="dialog" aria-label="' + item.name + '">' +
+      '<p class="folder-title">' + item.name + '</p>' +
+      '<div class="folder-grid">' +
+      (item.items || []).map(function (f) {
+        return '<button type="button" class="folder-item" data-folder-item data-href="' + (f.href || '') + '" data-act="' + (f.action || '') + '">' +
+          '<span class="folder-ico"><svg class="icon"><use href="' + BASE + 'icons.svg#' + f.icon + '"></use></svg></span>' +
+          '<span class="folder-name">' + f.name + '</span></button>';
+      }).join('') +
+      '</div></div>';
+    folderEl.classList.add('open');
+  }
+
   function deskOpenCtx(item, x, y) {
     var ctx = document.getElementById('ctx');
     if (!ctx) return;
     deskCtxId = item.dataset.id;
+    // 文件夹没有链接可编辑，右键菜单里只留放大 / 缩小 / 删除
+    var edit = ctx.querySelector('[data-ctx="edit"]');
+    if (edit) edit.hidden = item.dataset.folder === '1';
     ctx.classList.add('open');
     var w = 160, h = 210;
     ctx.style.left = Math.min(x, window.innerWidth - w - 8) + 'px';
@@ -1773,18 +2232,7 @@
         html += '<p class="ds-empty">输入页面名、文章名，或直接搜网页</p>';
       }
     } else {
-      var related = [];
-      list.forEach(function (x) {
-        if (related.length >= 4) return;
-        var hit = (x.name + ' ' + (x.sub || '')).toLowerCase().indexOf(ql) > -1;
-        if (hit && x.name.toLowerCase() !== ql && related.indexOf(x.name) < 0) related.push(x.name);
-      });
-      if (related.length) {
-        html += '<div class="ds-sec"><div class="ds-sec-head"><span>相关搜索</span></div><div class="ds-chips">' +
-          related.map(function (r) {
-            return '<button type="button" class="ds-chip" data-ds-q="' + dsEsc(r) + '">' + dsEsc(r) + '</button>';
-          }).join('') + '</div></div>';
-      }
+      html += '<div id="ds-suggest"></div>';
     }
 
     var filtered = ql ? list.filter(function (x) {
@@ -1805,6 +2253,64 @@
         '<strong>用 ' + engineLabel() + ' 搜索「' + dsEsc(q) + '」</strong><small>网页搜索</small></a>';
     }
     box.innerHTML = html;
+    if (ql) dsScheduleSuggest(q); else dsClearSuggest();
+  }
+
+  /* ---------------- 相关搜索：百度建议（JSONP，零依赖） ---------------- */
+  var dsSuggestSeq = 0;
+  var dsSuggestTimer = null;
+
+  function dsFetchSuggest(q, done) {
+    var cb = 'dsSuggestCb' + Date.now() + '_' + (dsSuggestSeq);
+    var s = document.createElement('script');
+    var timer = setTimeout(function () { cleanup(); done([]); }, 2500);
+    function cleanup() {
+      clearTimeout(timer);
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      if (s.parentNode) s.parentNode.removeChild(s);
+    }
+    window[cb] = function (data) {
+      cleanup();
+      done((data && data.s) || []);
+    };
+    s.onerror = function () { cleanup(); done([]); };
+    s.src = 'https://suggestion.baidu.com/su?wd=' + encodeURIComponent(q) + '&cb=' + cb;
+    document.head.appendChild(s);
+  }
+
+  function dsPaintSuggest(q, words) {
+    var box = document.getElementById('ds-suggest');
+    if (!box) return;
+    var input = document.getElementById('ds-input');
+    if (!input || input.value.trim() !== q) return;
+    var list = (words || []).filter(function (w) {
+      return w && w.toLowerCase() !== q.toLowerCase();
+    }).slice(0, 10);
+    if (!list.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="ds-sec"><div class="ds-sec-head"><span>相关搜索</span></div>' +
+      '<div class="ds-related">' +
+      list.map(function (w) {
+        return '<button type="button" class="ds-rel" data-ds-q="' + dsEsc(w) + '">' + dsEsc(w) + '</button>';
+      }).join('') + '</div></div>';
+  }
+
+  function dsScheduleSuggest(q) {
+    var seq = ++dsSuggestSeq;
+    clearTimeout(dsSuggestTimer);
+    dsSuggestTimer = setTimeout(function () {
+      if (seq !== dsSuggestSeq) return;
+      dsFetchSuggest(q, function (words) {
+        if (seq !== dsSuggestSeq) return;
+        dsPaintSuggest(q, words);
+      });
+    }, 220);
+  }
+
+  function dsClearSuggest() {
+    dsSuggestSeq++;
+    clearTimeout(dsSuggestTimer);
+    var box = document.getElementById('ds-suggest');
+    if (box) box.innerHTML = '';
   }
 
   function deskBind(root) {
@@ -1813,6 +2319,13 @@
 
     var drag = null;
     var suppressClick = false;
+    var suppressTimer = 0;
+    // 拖完的那次点击要吞掉：click 里消费后复位，另外给个超时兜底（松手在页面外时不会有 click）
+    function markSuppress() {
+      suppressClick = true;
+      clearTimeout(suppressTimer);
+      suppressTimer = setTimeout(function () { suppressClick = false; }, 400);
+    }
 
     root.addEventListener('pointerdown', function (e) {
       var item = e.target.closest ? e.target.closest('.desk-item') : null;
@@ -1821,52 +2334,94 @@
       var ir = item.getBoundingClientRect();
       drag = {
         el: item, id: item.dataset.id, rootRect: r,
+        pointerId: e.pointerId,
         ox: e.clientX - ir.left, oy: e.clientY - ir.top,
         sx: e.clientX, sy: e.clientY, moved: false
       };
+      // 这里先不捕获指针：一旦捕获，click 会派发到容器而不是图标本身，文件夹就点不开了。
+      // 等真的拖起来（超过阈值）再捕获，见下面 pointermove。
     });
+
+    function endDrag() {
+      if (!drag) return;
+      drag.el.classList.remove('dragging');
+      drag = null;
+    }
+    // 指针被系统打断 / 捕获意外丢失：收尾，并挡住紧随其后的那次点击
+    function abortDrag() {
+      if (!drag) return;
+      if (drag.moved) {
+        markSuppress();
+      }
+      endDrag();
+    }
+    root.addEventListener('pointercancel', abortDrag);
+    root.addEventListener('lostpointercapture', abortDrag);
 
     root.addEventListener('pointermove', function (e) {
       if (!drag) return;
       if (!drag.moved && Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 5) return;
+      if (!drag.moved) {
+        // 真正开始拖了才捕获指针：拖出页面也收得到 pointerup，同时不影响普通点击
+        try { root.setPointerCapture(drag.pointerId); } catch (err) {}
+      }
       drag.moved = true;
       drag.el.classList.add('dragging');
-      var x = Math.max(4, Math.min(drag.rootRect.width - 110, e.clientX - drag.rootRect.left - drag.ox));
-      var y = Math.max(4, Math.min(drag.rootRect.height - 110, e.clientY - drag.rootRect.top - drag.oy));
+      var grid = deskGrid();
+      var edgeX = DESK_PITCH.ox + (grid.cols - 1) * DESK_PITCH.x;
+      var edgeY = DESK_PITCH.oy + (grid.rows - 1) * DESK_PITCH.y;
+      var x = Math.max(DESK_PITCH.ox, Math.min(edgeX, e.clientX - drag.rootRect.left - drag.ox));
+      var y = Math.max(DESK_PITCH.oy, Math.min(edgeY, e.clientY - drag.rootRect.top - drag.oy));
       drag.el.style.left = x + 'px';
       drag.el.style.top = y + 'px';
       drag.nx = x;
       drag.ny = y;
     });
 
-    root.addEventListener('pointerup', function () {
+    root.addEventListener('pointerup', function (e) {
       if (!drag) return;
       var d = drag;
       drag = null;
+      try { root.releasePointerCapture(e.pointerId); } catch (err) {}
       d.el.classList.remove('dragging');
       if (!d.moved) return;
-      suppressClick = true;
-      setTimeout(function () { suppressClick = false; }, 0);
+      markSuppress();
       var it = deskItemById(d.id);
       if (!it) return;
+      // 松手落位：两种模式都不允许和别的图标占同一格，也不会跑出网格
+      var grid = deskGrid();
+      var wantC = Math.max(0, Math.min(grid.cols - 1, Math.round((d.nx - DESK_PITCH.ox) / DESK_PITCH.x)));
+      var wantR = Math.max(0, Math.min(grid.rows - 1, Math.round((d.ny - DESK_PITCH.oy) / DESK_PITCH.y)));
       if (deskMode() === 'free') {
-        it.x = d.nx;
-        it.y = d.ny;
+        var clash = deskState.items.some(function (o) {
+          if (o.id === it.id) return false;
+          var s = deskSlotOf(o);
+          return s.c === wantC && s.r === wantR;
+        });
+        if (clash) {
+          // 自由模式压到别人身上就弹回原位
+          d.el.style.left = (it.x || DESK_PITCH.ox) + 'px';
+          d.el.style.top = (it.y || DESK_PITCH.oy) + 'px';
+          return;
+        }
+        it.x = Math.max(DESK_PITCH.ox, Math.min(DESK_PITCH.ox + (grid.cols - 1) * DESK_PITCH.x, d.nx));
+        it.y = Math.max(DESK_PITCH.oy, Math.min(DESK_PITCH.oy + (grid.rows - 1) * DESK_PITCH.y, d.ny));
         deskSave(deskState);
         return;
       }
-      // 网格模式：只把这个图标吸附到最近的格子，其他图标原地不动
-      var maxX = Math.max(4, root.clientWidth - 110);
-      var maxY = Math.max(4, root.clientHeight - 110);
-      it.x = Math.min(maxX, Math.max(4, deskSnapVal(d.nx, 16, 112)));
-      it.y = Math.min(maxY, Math.max(4, deskSnapVal(d.ny, 200, 116)));
-      d.el.style.left = it.x + 'px';
-      d.el.style.top = it.y + 'px';
+      var slot = deskFreeSlot(wantC, wantR, it.id);
+      var pos = deskPosOf(slot);
+      it.x = pos.x;
+      it.y = pos.y;
+      d.el.style.left = pos.x + 'px';
+      d.el.style.top = pos.y + 'px';
       deskSave(deskState);
     });
 
     root.addEventListener('click', function (e) {
       if (suppressClick) {
+        suppressClick = false;
+        clearTimeout(suppressTimer);
         e.preventDefault();
         e.stopPropagation();
       }
@@ -2075,13 +2630,14 @@
   (function meteors() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     function spawn() {
+      setTimeout(spawn, 7000 + Math.random() * 11000);
+      if (document.documentElement.classList.contains('fx-no-meteor')) return;
       var m = document.createElement('i');
       m.className = 'meteor';
       m.style.left = (55 + Math.random() * 45) + 'vw';
       m.style.top = (Math.random() * 35) + 'vh';
       document.body.appendChild(m);
       setTimeout(function () { m.remove(); }, 1600);
-      setTimeout(spawn, 7000 + Math.random() * 11000);
     }
     setTimeout(spawn, 4000 + Math.random() * 5000);
   })();
@@ -2129,26 +2685,46 @@
   }
   window.essiaPageInit = initPageContent;
 
-  /* ---------------- 文章列表实时筛选 ---------------- */
+  /* ---------------- 文章列表：关键词搜索 + 分类药丸（两者同时生效） ---------------- */
   (function postFilter() {
     var input = document.getElementById('post-search');
     var view = document.querySelector('[data-view="posts"]');
     if (!input || !view) return;
-    var cards = view.querySelectorAll('.post-card');
+    var cards = Array.prototype.slice.call(view.querySelectorAll('.post-card'));
     var empty = document.getElementById('list-empty');
     var clear = document.getElementById('post-search-clear');
+    var filters = view.querySelector('.filters');
+    var cat = 'all';
 
     function run() {
       var q = input.value.trim().toLowerCase();
       var shown = 0;
-      Array.prototype.forEach.call(cards, function (card) {
+      cards.forEach(function (card) {
+        var tag = card.querySelector('.cat');
+        var catOk = cat === 'all' || (tag && tag.textContent.trim() === cat);
         var hit = !q || card.textContent.toLowerCase().indexOf(q) > -1;
-        card.hidden = !hit;
-        if (hit) shown++;
+        var ok = catOk && hit;
+        card.hidden = !ok;
+        if (ok) shown++;
       });
       if (empty) empty.hidden = shown > 0;
       if (clear) clear.hidden = !q;
     }
+
+    if (filters) {
+      filters.addEventListener('click', function (e) {
+        var a = e.target.closest('[data-post-filter]');
+        if (!a) return;
+        e.preventDefault();
+        cat = a.getAttribute('data-post-filter');
+        Array.prototype.forEach.call(filters.querySelectorAll('[data-post-filter]'), function (x) {
+          if (x === a) x.setAttribute('aria-current', 'page');
+          else x.removeAttribute('aria-current');
+        });
+        run();
+      });
+    }
+
     input.addEventListener('input', run);
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { input.value = ''; run(); }
@@ -2230,6 +2806,7 @@
 
   initPageContent();
   deskIntro();
+  seasonRender();
 
   // giscus 主题初始同步（iframe 异步加载后）
   window.addEventListener('load', function () {

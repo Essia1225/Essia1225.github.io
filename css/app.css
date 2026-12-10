@@ -256,7 +256,8 @@ body.sb-menu-open .layout{filter:blur(6px);transform:scale(.992)}
   transition:opacity .25s var(--ease),transform .4s var(--ease-spring),visibility .25s,box-shadow var(--dur) var(--ease),background-color var(--dur) var(--ease);
   pointer-events:none;
 }
-.sb-input:checked ~ .sb-fab{pointer-events:auto}
+.sb-input:checked ~ .sb-fab,
+.sb-input:checked ~ .back-fab{pointer-events:auto}
 .sb-fab:hover{color:var(--pink-deep);background:rgba(255,255,255,.82);transform:translateY(-2px) scale(1.06);box-shadow:0 10px 24px rgba(255,126,179,.24)}
 .sb-fab .icon{width:20px;height:20px}
 
@@ -264,7 +265,8 @@ body.sb-menu-open .layout{filter:blur(6px);transform:scale(.992)}
 .sb-input:checked ~ .layout{grid-template-columns:56px minmax(0,1fr);gap:0}
 .sb-input:checked ~ .layout .sidebar{opacity:0;transform:translateX(-110%);pointer-events:none;overflow:hidden}
 /* display 不参与过渡，留着会把 fab 的 opacity/transform 过渡打断，去掉 */
-.sb-input:checked ~ .sb-fab{opacity:1;visibility:visible;transform:none}
+.sb-input:checked ~ .sb-fab,
+.sb-input:checked ~ .back-fab{opacity:1;visibility:visible;transform:none}
 
 /* 文章页返回链接 */
 .back{display:inline-flex;align-items:center;gap:var(--s2);padding:8px 0;white-space:nowrap}
@@ -369,6 +371,11 @@ html[data-theme="dark"] .gal-tab.on small{color:#1D1B3A}
   transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
 }
 .ph-item img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s var(--ease)}
+.ph-item video{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s var(--ease)}
+.ph-tag{
+  position:absolute;left:8px;bottom:8px;z-index:1;padding:2px 8px;border-radius:var(--pill);
+  background:rgba(29,27,58,.72);color:#fff;font-size:11px;font-weight:700;font-style:normal;
+}
 .ph-item:hover{transform:translateY(-2px);box-shadow:var(--glass-shadow-hover)}
 .ph-item:hover img{transform:scale(1.06)}
 .gal-grid.walls .ph-item{height:158px}
@@ -394,10 +401,11 @@ html[data-theme="dark"] .gal-more,html[data-theme="dark"] .gal-btn{background:rg
 .lightbox.open{display:grid}
 .lb-bg{position:absolute;inset:0;background:rgba(16,13,32,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .lb-stage{position:relative;margin:0;display:grid;place-items:center;max-width:92vw;max-height:82dvh}
-.lb-stage img{
+.lb-stage img,.lb-stage video{
   max-width:92vw;max-height:82dvh;display:block;object-fit:contain;border-radius:var(--r-md);
   box-shadow:0 30px 80px rgba(0,0,0,.5);animation:lbIn .3s var(--ease-spring) both;
 }
+.lb-stage video{background:#000;min-height:120px}
 @keyframes lbIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 .lb-close,.lb-nav{
   position:absolute;z-index:2;display:grid;place-items:center;color:#fff;cursor:pointer;
@@ -705,11 +713,28 @@ html[data-theme="dark"] .prose blockquote{background:rgba(255,126,179,.14)}
   mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);
 }
 .wallpaper.cover .wp-back{display:none}
+.wp-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+/* 首页桌面保持壁纸原色；进内容页要读字，才给内容区一层轻玻璃。四角都圆、
+   带边线和阴影，跟 .layout 的 8px 外边距配合成一张完整面板——否则半透明边缘贴着壁纸会发虚 */
+body.viewing .app{
+  background:rgba(255,252,254,.8);border-radius:var(--r-lg);
+  border:1px solid var(--glass-line);
+  box-shadow:0 18px 50px rgba(46,43,79,.16);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+html[data-theme="dark"] body.viewing .app{
+  border-color:rgba(255,255,255,.12);
+  box-shadow:0 18px 50px rgba(0,0,0,.42);
+}
+html[data-theme="dark"] body.viewing .app{background:rgba(22,19,38,.8)}
 .wallpaper.cover .wp-front{background-size:cover;-webkit-mask-image:none;mask-image:none}
+/* 平时不压遮罩，壁纸保持原色；只有呼出搜索栏时才盖一层玻璃 */
 .wallpaper::after{
   content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(255,244,250,.42),rgba(234,243,255,.56));
+  opacity:0;transition:opacity .35s var(--ease);
 }
+body.desk-searching .wallpaper::after{opacity:1}
 html[data-theme="dark"] .wallpaper::after{
   background:linear-gradient(180deg,rgba(20,18,35,.55),rgba(15,26,46,.65));
 }
@@ -933,12 +958,12 @@ html[data-theme="dark"] .calc-keys button{background:rgba(255,255,255,.08)}
   .toast{bottom:84px}
 }
 
-/* 侧栏收起后，三个圆在左侧轨道里竖排；正文只横向让位，不上下移动 */
+/* 侧栏收起后，两个圆在左侧轨道里竖排；正文只横向让位，不上下移动 */
 
-/* ---------- 回到桌面按钮 ---------- */
+/* ---------- 隐藏桌面图标按钮（菜单圆下面那个） ---------- */
 .home-fab{
   position:fixed;top:calc(var(--s4) + 56px);left:calc(var(--s4) + 6px);z-index:40;
-  width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+  width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;
   background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.7);color:var(--muted);
   box-shadow:0 6px 16px rgba(29,27,58,.10);cursor:pointer;
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
@@ -951,6 +976,22 @@ html[data-theme="dark"] .calc-keys button{background:rgba(255,255,255,.08)}
 .home-fab .icon{width:20px;height:20px}
 html[data-theme="dark"] .home-fab{background:rgba(40,35,66,.68);border-color:rgba(255,255,255,.14);color:#D8D2F0;box-shadow:0 6px 16px rgba(0,0,0,.38)}
 html[data-theme="dark"] .home-fab:hover{background:rgba(40,35,66,.86);color:var(--pink)}
+
+/* ---------- 回到主页圆（只在内容页出现，位置就是「隐藏桌面」圆原来的第二个位置） ---------- */
+.back-fab{
+  position:fixed;top:calc(var(--s4) + 56px);left:calc(var(--s4) + 6px);z-index:40;
+  width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;
+  background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.7);color:var(--muted);
+  box-shadow:0 6px 16px rgba(29,27,58,.10);cursor:pointer;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  opacity:0;visibility:hidden;transform:scale(.7);
+  transition:opacity .25s var(--ease),transform .4s var(--ease-spring),visibility .25s,box-shadow var(--dur) var(--ease),background-color var(--dur) var(--ease);
+  pointer-events:none;
+}
+.back-fab:hover{transform:translateY(-2px) scale(1.06);color:var(--pink-deep);background:rgba(255,255,255,.82);box-shadow:0 10px 24px rgba(255,126,179,.24)}
+.back-fab .icon{width:20px;height:20px}
+html[data-theme="dark"] .back-fab{background:rgba(40,35,66,.68);border-color:rgba(255,255,255,.14);color:#D8D2F0;box-shadow:0 6px 16px rgba(0,0,0,.38)}
+html[data-theme="dark"] .back-fab:hover{background:rgba(40,35,66,.86);color:var(--pink)}
 
 /* ---------- 单文件视图（所有页面合并进 index.html） ---------- */
 .view{display:none}
@@ -1007,23 +1048,6 @@ html[data-theme="dark"] .tool-card::after{background:linear-gradient(115deg,tran
   100%{opacity:0;transform:translate(-58vw,58vh) rotate(30deg)}
 }
 
-/* ---------- 搜索圆按钮（和菜单、回桌面圆竖排成一列） ---------- */
-.search-fab{
-  position:fixed;top:calc(var(--s4) + 112px);left:calc(var(--s4) + 6px);z-index:40;
-  width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
-  background:rgba(255,255,255,.52);border:1px solid rgba(255,255,255,.7);color:var(--muted);
-  box-shadow:0 6px 16px rgba(29,27,58,.10);cursor:pointer;
-  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  opacity:0;visibility:hidden;transform:scale(.7);
-  transition:opacity .25s var(--ease),transform .4s var(--ease-spring),visibility .25s,box-shadow var(--dur) var(--ease),background-color var(--dur) var(--ease);
-  pointer-events:none;
-}
-.sb-input:checked ~ .search-fab{opacity:1;visibility:visible;transform:none;pointer-events:auto}
-.search-fab:hover{transform:translateY(-2px) scale(1.06);color:var(--pink-deep);background:rgba(255,255,255,.82);box-shadow:0 10px 24px rgba(255,126,179,.24)}
-.search-fab .icon{width:20px;height:20px}
-html[data-theme="dark"] .search-fab{background:rgba(40,35,66,.68);border-color:rgba(255,255,255,.14);color:#D8D2F0;box-shadow:0 6px 16px rgba(0,0,0,.38)}
-html[data-theme="dark"] .search-fab:hover{background:rgba(40,35,66,.86);color:var(--pink)}
-
 /* ---------- 设置面板 ---------- */
 .set-panel{position:fixed;inset:0;z-index:126;display:none;place-items:center;padding:var(--s5)}
 .set-panel.open{display:grid}
@@ -1032,9 +1056,13 @@ html[data-theme="dark"] .search-fab:hover{background:rgba(40,35,66,.86);color:va
   position:relative;width:min(420px,100%);padding:var(--s5);border-radius:20px;
   background:var(--glass-strong);border:1px solid #fff;box-shadow:0 30px 80px rgba(46,43,79,.28);
   animation:setIn .28s var(--ease-spring) both;
+  max-height:calc(100dvh - var(--s5) * 2);
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
 }
 @keyframes setIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 .set-box h2{font-family:var(--font-display);font-size:var(--fs-lg);margin-bottom:var(--s3);color:var(--text)}
+.set-group{margin:var(--s4) 0 2px;font-size:var(--fs-xs);font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.set-group:first-of-type{margin-top:var(--s2)}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding:10px 0;border-bottom:1px dashed rgba(46,43,79,.14);font-size:var(--fs-sm);font-weight:700;color:var(--text)}
 .set-seg{display:flex;gap:4px;padding:3px;border-radius:var(--pill);background:rgba(255,255,255,.55);border:1px solid var(--glass-line)}
 .set-seg button{font-size:var(--fs-xs);font-weight:700;padding:5px 10px;border-radius:var(--pill);border:none;background:none;color:var(--muted);cursor:pointer}
@@ -1045,6 +1073,17 @@ html[data-theme="dark"] .search-fab:hover{background:rgba(40,35,66,.86);color:va
   transition:transform var(--dur-fast) var(--ease),background-color var(--dur) var(--ease);
 }
 .set-btn:active,.set-close:active{transform:scale(.95)}
+.set-btn.on{background:var(--text);color:var(--card);border-color:transparent}
+/* 「下次完整播放」这类一次性动作：点完按钮自己弹一下并显示已设置 */
+.set-btn.done{animation:setDone .5s var(--ease-spring)}
+@keyframes setDone{
+  0%{transform:scale(1)}
+  45%{transform:scale(1.1)}
+  100%{transform:scale(1)}
+}
+/* 深色下必须单独给一条：不然 html[data-theme="dark"] .set-btn 的 background 会把 on 的高亮盖掉。
+   底色用 var(--text)（深色下即浅色）跟 .set-seg 的选中态保持一致，不用粉色，免得三套配色打架 */
+html[data-theme="dark"] .set-btn.on{background:var(--text);color:var(--card);border-color:transparent}
 .set-hint{margin-top:var(--s3);font-size:var(--fs-xs);line-height:1.6;color:var(--muted)}
 .set-stats{
   margin-top:var(--s3);padding-top:var(--s3);
@@ -1054,15 +1093,23 @@ html[data-theme="dark"] .search-fab:hover{background:rgba(40,35,66,.86);color:va
 .set-stats b{color:var(--pink-deep);font-weight:800}
 .set-close{display:block;margin:var(--s4) auto 0;padding:9px 26px}
 html[data-theme="dark"] .set-row{border-bottom-color:rgba(255,255,255,.14)}
+/* 窄屏：面板吃满宽度、行内控件换行右对齐，避免 Bing/Google/百度 这组把面板撑破 */
+@media (max-width:480px){
+  .set-panel{padding:var(--s3)}
+  .set-box{padding:var(--s4)}
+  .set-row{flex-wrap:wrap;row-gap:6px}
+  .set-row>.set-seg,
+  .set-row>.set-btn{margin-left:auto}
+}
 html[data-theme="dark"] .set-seg{background:rgba(255,255,255,.1)}
 html[data-theme="dark"] .set-btn,html[data-theme="dark"] .set-close{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16)}
 html[data-theme="dark"] .set-box{background:rgba(32,28,52,.97);border-color:rgba(255,255,255,.16)}
 html[data-theme="dark"] .set-stats{border-top-color:rgba(255,255,255,.12)}
 html[data-theme="dark"] .set-stats b{color:var(--pink)}
 
-/* 窄屏下三个竖排圆按 8px 边距对齐；必须放在 .sb-fab/.home-fab/.search-fab 定义之后，否则会被覆盖 */
+/* 窄屏下两个竖排圆按 8px 边距对齐；必须放在 .sb-fab/.home-fab 定义之后，否则会被覆盖 */
 @media (max-width:760px){
-  .sb-fab,.home-fab,.search-fab{left:calc(var(--s2) + 6px)}
+  .sb-fab,.home-fab,.back-fab{left:calc(var(--s2) + 6px)}
 }
 
 
@@ -1074,12 +1121,13 @@ html[data-theme="dark"] .set-stats b{color:var(--pink)}
   .sb-input:checked ~ .layout{grid-template-columns:72px minmax(0,1fr);gap:0}
   .sb-input:checked ~ .layout .sidebar{
     opacity:1;transform:none;pointer-events:auto;overflow:hidden;z-index:20;
-    width:72px;padding:var(--s3) 6px;align-items:center;gap:var(--s4);
+    width:72px;padding:var(--s3) 14px;align-items:flex-start;gap:var(--s4);
     transition:width .3s var(--ease-out),padding .3s var(--ease-out),box-shadow .3s var(--ease-out),transform .4s var(--ease-out),opacity .4s var(--ease-out),visibility 0s;
   }
 
-  /* 图标条：头像在上、收起小按钮在下（和窄屏一致），点它切到三圆；展开时也保持竖排，尺寸不变只变宽度和文字 */
-  .sb-input:checked ~ .layout .sidebar .sb-head{flex-direction:column;align-items:flex-start;gap:var(--s2);padding-left:9px;transition:padding-left .3s var(--ease-out)}
+  /* 图标条：头像在上、收起小按钮在下（和窄屏一致），点它切到两个圆；展开时也保持竖排。
+     两态的 padding / 图标尺寸 / 行内 padding 全部一致，只过渡宽度和文字，展开时元素不位移 */
+  .sb-input:checked ~ .layout .sidebar .sb-head{flex-direction:column;align-items:flex-start;gap:var(--s2);padding-left:0}
   .sb-input:checked ~ .layout .sidebar .sb-avatar{width:44px;height:44px}
   .sb-input:checked ~ .layout .sidebar .sb-head-actions{
     width:44px;justify-content:center;max-width:none;opacity:1;overflow:visible;
@@ -1089,40 +1137,39 @@ html[data-theme="dark"] .set-stats b{color:var(--pink)}
   .sb-input:checked ~ .layout .sidebar .sb-btn .icon{width:14px;height:14px}
   .sb-input:checked ~ .layout .sidebar .sidenav{width:44px;transition:width .3s var(--ease-out)}
   .sb-input:checked ~ .layout .sidebar .sidenav a{
-    padding:8px 12px;
+    padding:10px 12px;
     transition:padding .3s var(--ease-out),background-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur) var(--ease);
   }
   .sb-input:checked ~ .layout .sidebar .sidenav a span{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .3s var(--ease-out),opacity .2s var(--ease)}
-  .sb-input:checked ~ .layout .sidebar .sidenav .icon{width:20px;height:20px;transition:width .3s var(--ease-out),height .3s var(--ease-out)}
+  .sb-input:checked ~ .layout .sidebar .sidenav .icon{width:18px;height:18px;transition:width .3s var(--ease-out),height .3s var(--ease-out)}
   .sb-input:checked ~ .layout .sidebar .search-btn{
-    padding:8px 12px;
+    padding:10px 12px;
     transition:padding .3s var(--ease-out),background-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur) var(--ease);
   }
   .sb-input:checked ~ .layout .sidebar .search-btn span{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .3s var(--ease-out),opacity .2s var(--ease)}
-  .sb-input:checked ~ .layout .sidebar .sidebar-foot{align-items:center;gap:6px}
+  .sb-input:checked ~ .layout .sidebar .sidebar-foot{align-items:flex-start;gap:6px}
   .sb-input:checked ~ .layout .sidebar .sidebar-foot .search-btn,
   .sb-input:checked ~ .layout .sidebar .sidebar-foot .theme-btn{
-    width:44px;height:36px;padding:8px;border-radius:12px;justify-content:center;
+    width:44px;height:36px;padding:10px 12px;border-radius:12px;justify-content:flex-start;
     transition:width .3s var(--ease-out),padding .3s var(--ease-out),background-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur) var(--ease);
   }
   .sb-input:checked ~ .layout .sidebar .sidebar-foot .search-btn span,
   .sb-input:checked ~ .layout .sidebar .sidebar-foot .theme-btn span{max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .3s var(--ease-out),opacity .2s var(--ease)}
   .sb-input:checked ~ .layout .sidebar .sidebar-foot .icon{width:18px;height:18px}
 
-  /* 图标条里三个悬浮圆淡出（不用 display:none，不然没有过渡） */
+  /* 图标条里两个悬浮圆淡出（不用 display:none，不然没有过渡） */
   .sb-input:checked ~ .sb-fab,
   .sb-input:checked ~ .home-fab,
-  .sb-input:checked ~ .search-fab{opacity:0;visibility:hidden;pointer-events:none}
+  .sb-input:checked ~ .back-fab{opacity:0;visibility:hidden;pointer-events:none}
   .sb-input:checked ~ .layout .page{padding-top:0}
 
   /* 悬停：展开成完整侧栏，覆盖在内容上而不是把正文推开 */
   .sb-input:checked ~ .layout .sidebar:hover{
-    width:224px;padding:var(--s4) var(--s3);align-items:flex-start;
+    width:224px;padding:var(--s3) 14px;align-items:flex-start;
     box-shadow:0 20px 50px rgba(29,27,58,.28);
   }
   .sb-input:checked ~ .layout .sidebar:hover .sb-head{flex-direction:column;gap:var(--s2);padding-left:0}
-  .sb-input:checked ~ .layout .sidebar:hover .sb-head-actions{width:44px}
-  .sb-input:checked ~ .layout .sidebar:hover .sb-head-actions{max-width:40px;opacity:1}
+  .sb-input:checked ~ .layout .sidebar:hover .sb-head-actions{width:44px;max-width:none;opacity:1}
   .sb-input:checked ~ .layout .sidebar:hover .sidenav{width:100%}
   .sb-input:checked ~ .layout .sidebar:hover .sidenav a{padding:10px 12px}
   .sb-input:checked ~ .layout .sidebar:hover .sidenav a span{max-width:120px;opacity:1}
@@ -1135,7 +1182,7 @@ html[data-theme="dark"] .set-stats b{color:var(--pink)}
   .sb-input:checked ~ .layout .sidebar:hover .sidebar-foot .theme-btn span{max-width:120px;opacity:1}
   .sb-input:checked ~ .layout .sidebar:hover .sidebar-foot .icon{width:18px;height:18px}
 
-  /* ---------- 宽屏另一种形态：三个圆（取消勾选时），点菜单圆切回图标条 ---------- */
+  /* ---------- 宽屏另一种形态：两个圆（取消勾选时），点菜单圆切回图标条 ---------- */
   .sb-input:not(:checked) ~ .layout{grid-template-columns:56px minmax(0,1fr)}
   .sb-input:not(:checked) ~ .layout .sidebar{
     opacity:0;visibility:hidden;pointer-events:none;transform:translateX(-100%);
@@ -1143,6 +1190,40 @@ html[data-theme="dark"] .set-stats b{color:var(--pink)}
   }
   .sb-input:not(:checked) ~ .sb-fab,
   .sb-input:not(:checked) ~ .home-fab,
-  .sb-input:not(:checked) ~ .search-fab{display:grid;opacity:1;visibility:visible;transform:none;pointer-events:auto}
+  .sb-input:not(:checked) ~ .back-fab{display:grid;opacity:1;visibility:visible;transform:none;pointer-events:auto}
 }
 
+
+/* ---------- 两个圆按页面切换：主页只留「隐藏桌面」，内容页只留「回到主页」 ---------- */
+body.viewing .home-fab{opacity:0!important;pointer-events:none!important}
+body:not(.viewing) .back-fab{opacity:0!important;pointer-events:none!important}
+
+/* ---------- 内容页：面板和文字之间留出呼吸，窄屏别贴边 ---------- */
+body.viewing .page{padding-left:var(--s4);padding-right:var(--s4)}
+
+/* ---------- 桌面文件夹弹窗（安卓式：点开列出里面的快捷方式） ---------- */
+.folder-pop{position:fixed;inset:0;z-index:118;display:none;place-items:center;padding:var(--s5)}
+.folder-pop.open{display:grid}
+.folder-pop::before{content:"";position:absolute;inset:0;background:rgba(46,43,79,.34);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.folder-card{
+  position:relative;width:min(340px,100%);padding:var(--s4) var(--s4) var(--s5);
+  border-radius:var(--r-lg);background:var(--glass-strong);border:1px solid #fff;
+  box-shadow:0 30px 80px rgba(46,43,79,.28);animation:setIn .28s var(--ease-spring) both;
+}
+.folder-title{margin:2px 0 2px;font-family:var(--font-display);font-size:var(--fs-lg);color:var(--text)}
+.folder-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);margin-top:var(--s3)}
+.folder-item{
+  display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;
+  border-radius:12px;border:1px solid var(--glass-line);background:rgba(255,255,255,.5);
+  cursor:pointer;
+  transition:transform var(--dur) var(--ease),background-color var(--dur) var(--ease);
+}
+.folder-item:hover{transform:translateY(-2px);background:#fff}
+.folder-item:active{transform:scale(.96)}
+.folder-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--pink-soft);color:var(--pink-deep)}
+.folder-ico .icon{width:18px;height:18px}
+.folder-name{font-size:var(--fs-xs);font-weight:700;color:var(--text)}
+html[data-theme="dark"] .folder-card{background:rgba(32,28,52,.97);border-color:rgba(255,255,255,.16)}
+html[data-theme="dark"] .folder-item{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
+html[data-theme="dark"] .folder-item:hover{background:rgba(255,255,255,.16)}
+html[data-theme="dark"] .folder-ico{background:rgba(255,126,179,.2);color:var(--pink)}

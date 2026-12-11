@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8" />
   <link rel="preload" href="fonts/zcool-kuaile.woff2" as="font" type="font/woff2" crossorigin />
-  <script>/* 首帧前定主题，避免深色模式下先白后黑的闪 */ (function(){try{var t=localStorage.getItem('essia-theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('essia-clock-hidden')==='1')document.documentElement.classList.add('clock-hidden');var sn=localStorage.getItem('essia-season');if(sn==='sakura'||sn==='snow')document.documentElement.classList.add('season-'+sn);if(localStorage.getItem('essia-fx-glow')==='0')document.documentElement.classList.add('fx-no-glow');if(localStorage.getItem('essia-fx-meteor')==='0')document.documentElement.classList.add('fx-no-meteor');}catch(e){}})();</script>
+  <script>/* 首帧前定主题，避免深色模式下先白后黑的闪 */ (function(){try{var t=localStorage.getItem('essia-theme');if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);if(localStorage.getItem('essia-clock-hidden')==='1')document.documentElement.classList.add('clock-hidden');var sn=localStorage.getItem('essia-season');if(sn==='sakura'||sn==='snow')document.documentElement.classList.add('season-'+sn);if(localStorage.getItem('essia-fx-glow')==='0')document.documentElement.classList.add('fx-no-glow');if(localStorage.getItem('essia-fx-meteor')==='0')document.documentElement.classList.add('fx-no-meteor');if(localStorage.getItem('essia-wall-on')==='0')document.documentElement.classList.add('wall-off');}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="dsh-design" content="web" />
 <title>首页 · Essia</title>
 <link rel="alternate" type="application/rss+xml" title="Essia 的赛博空间" href="rss.xml" />
 <link rel="stylesheet" href="css/tokens.css?v=20261209c" />
-<link rel="stylesheet" href="css/app.css?v=20261210m" />
+<link rel="stylesheet" href="css/app.css?v=20261212c" />
 <style>
 /* ===========================================================
    首页 · 二次元极简版（单屏、不滚动、左侧边栏）
@@ -775,14 +775,9 @@ html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-col
     </button>
 <section class="view page" data-view="posts" hidden>
 <section class="page-head">
-      <h1>写的字。</h1>
-      <p>建站以来攒下的笔记。技术的大多是踩坑记录，生活的大多是读过的书和搬过的家。</p>
-      <div class="filters">
-        <a href="#posts" data-post-filter="all" aria-current="page">全部 4</a>
-        <a href="#posts" data-post-filter="技术">技术 1</a>
-        <a href="#posts" data-post-filter="折腾记录">折腾记录 2</a>
-        <a href="#posts" data-post-filter="生活">生活 1</a>
-      </div>
+      <h1>我的文章。</h1>
+      <p>建站以来攒下的笔记。</p>
+      <div class="filters" id="post-filters"></div>
     </section>
 
     <a class="moments-entry" href="#moments">
@@ -803,27 +798,8 @@ html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-col
     </div>
     <p class="list-empty" id="list-empty" hidden>没有匹配的文章，换个词试试。</p>
 
-    <main class="list">
-      <a class="post-card card" href="#post-wheel-in-40kb">
-        <div class="meta"><span class="date">11.28</span><span class="cat">折腾记录</span><span class="read">6 分钟</span></div>
-        <h2>把抽奖转盘写成 40KB 的纯前端</h2>
-        <p>不用框架、不用构建，把 canvas 和一点点状态管理塞进一个文件里，顺便聊聊为什么我越来越喜欢「一个文件能跑起来」。</p>
-      </a>
-      <a class="post-card card" href="#post-github-pages-limits">
-        <div class="meta"><span class="date">11.12</span><span class="cat">技术</span><span class="read">8 分钟</span></div>
-        <h2>GitHub Pages 免费托管的边界在哪</h2>
-        <p>静态站能做什么、不能做什么，什么时候该换一台真正的服务器，以及我踩过的那些 build 失败。</p>
-      </a>
-      <a class="post-card card" href="#post-october-books">
-        <div class="meta"><span class="date">10.06</span><span class="cat">生活</span><span class="read">4 分钟</span></div>
-        <h2>十月读的三本闲书</h2>
-        <p>一本讲排版，一本讲城市，一本读到一半放下了。放下那本反而让我想得最多。</p>
-      </a>
-      <a class="post-card card" href="#post-subtitle-notes">
-        <div class="meta"><span class="date">08.02</span><span class="cat">折腾记录</span><span class="read">5 分钟</span></div>
-        <h2>字幕组式的笔记整理法</h2>
-        <p>打完时间轴再回想一遍内容。听起来很麻烦，但它是我少数能坚持下来的复习方式。</p>
-      </a>
+    <main class="list" id="post-list">
+      <p class="loading">正在读取文章…</p>
     </main>
 
     <nav class="pager" aria-label="分页">
@@ -844,7 +820,7 @@ html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-col
 <section class="view page" data-view="tools" hidden>
 <section class="page-head">
     <h1>小工具。</h1>
-    <p>现在只有这一个。都是自己用得上才做的，双击就能开，不登录、不联网、不埋统计。</p>
+    <p>都是自己用得上才做的，打开就能用，不登录、不联网、不埋统计。</p>
   </section>
 
   <main class="tools">
@@ -860,34 +836,20 @@ html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-col
       </div>
     </a>
 
-    <a class="tool-card card" href="#timeline">
-      <span class="ico"><svg class="icon"><use href="icons.svg#ic-tabler-clock-outline"></use></svg></span>
+    <a class="tool-card card" href="https://github.com/Essia1225/EmojiArchive" target="_blank" rel="noopener noreferrer">
+      <span class="ico"><svg class="icon"><use href="icons.svg#ic-tabler-photo-outline"></use></svg></span>
       <div>
-        <h2>时间线</h2>
-        <p>按时间倒着排的记录：写过什么、改过什么、什么时候搬的家。</p>
+        <h2>表情包管理器</h2>
+        <p>把自己攒的表情包整理成一个库，找起来不用再翻聊天记录。</p>
       </div>
       <div class="side">
-        <span class="go">看看<svg class="icon"><use href="icons.svg#ic-tabler-arrow-right-outline"></use></svg></span>
-      </div>
-    </a>
-
-    <a class="tool-card card" href="#friends">
-      <span class="ico"><svg class="icon"><use href="icons.svg#ic-tabler-link-outline"></use></svg></span>
-      <div>
-        <h2>友链</h2>
-        <p>互相看得顺眼的站点。想交换的话，在关于页找到我的联系方式。</p>
-      </div>
-      <div class="side">
-        <span class="go">看看<svg class="icon"><use href="icons.svg#ic-tabler-arrow-right-outline"></use></svg></span>
+        <span class="tag on">已上线</span>
+        <span class="go">打开<svg class="icon"><use href="icons.svg#ic-tabler-arrow-right-outline"></use></svg></span>
       </div>
     </a>
 
     <!-- 以后加工具：复制上面那张 <a class="tool-card card"> 整段，改图标、名字、链接 -->
   </main>
-
-  <div class="tools-note">
-    <p><b>想做一个？</b>把想法丢给我也行 —— 能在一个 HTML 文件里解决的，我基本都会试试。</p>
-  </div>
 
   <footer class="foot">
     <p>© 2026 Essia</p>
@@ -904,14 +866,7 @@ html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-col
     <time>2026.12</time>
     <div>
       <h2>站点上线</h2>
-      <p>把这个站从设计稿变成真能打开的页面：侧边栏、随机头像、深浅色、评论。</p>
-    </div>
-  </article>
-  <article class="tl-item">
-    <time>2026.11</time>
-    <div>
-      <h2>开始写博客</h2>
-      <p>第一篇文章是转盘的制作记录，写着写着就停不下来了。</p>
+      <p>把这个站从设计稿变成真能打开的页面：侧边栏、随机头像、深浅色。</p>
     </div>
   </article>
 </main>
@@ -956,13 +911,10 @@ html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-col
 </section>
 
 <main class="moments">
+  <!-- 写说说就在这里：复制下面这一整段 <article class="moment">，改日期和内容即可 -->
   <article class="moment">
-    <time>12.08</time>
-    <p>把导航挪到了侧边栏，又加了搜索和看板，顺手多了。</p>
-  </article>
-  <article class="moment">
-    <time>12.07</time>
-    <p>第一次给站点接评论，原来 giscus 只要四个参数。</p>
+    <time>12.11</time>
+    <p>先把站搭起来，说说慢慢补。</p>
   </article>
 </main>
 
@@ -991,194 +943,20 @@ html[data-theme="dark"] .sb-crop-btn{background:rgba(255,255,255,.06);border-col
     <p>© 2026 Essia</p>
   </footer>
 </section>
-<section class="view page" data-view="post-wheel-in-40kb" hidden>
-<article>
-    <a class="back" href="#posts"><svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg>回文章列表</a>
-
-    <header class="post-head">
-      <div class="meta"><span class="date">11.28</span><span class="cat">折腾记录</span><span class="read">6 分钟</span></div>
-      <h1>把抽奖转盘写成 40KB 的纯前端</h1>
-      <p>不用框架、不用构建，把 canvas 和一点点状态管理塞进一个文件里，顺便聊聊为什么我越来越喜欢「一个文件能跑起来」。</p>
-    </header>
-
-    <div class="prose">
-      <p>起因很具体：朋友群里要抽个奖，几个在线转盘要么前贴片广告，要么要登录，要么点开就开始跳别的页面。我当时想，这东西不就是「画个圆、切几刀、转一下」吗。</p>
-
-      <h2>先定形状，再动手</h2>
-      <p>第一版我写成了卡片列表，手指一点就滚动抽奖 —— 能用，但没人觉得那是抽奖。转盘的核心不是随机，是「看着它转起来」的那几秒。所以第二版老老实实回到圆盘：canvas 画扇区，指针固定在顶部，转动的是整个画布。</p>
-
-      <h2>扇区边界最容易错</h2>
-      <p>n 个扇区，每个占 2π/n。听起来简单，但每个扇区的起止角都要跟坐标系对齐，否则会看到缝隙或者重叠。我的办法是先算好一个固定的角度数组，绘制时直接取，不在循环里现算：</p>
-
-      <pre><code>const arc = Math.PI * 2 / items.length;
-
-items.forEach((item, i) =&gt; {
-  const start = i * arc;
-  const end = start + arc;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.arc(cx, cy, r, start, end);
-  ctx.closePath();
-  ctx.fillStyle = colors[i % colors.length];
-  ctx.fill();
-});</code></pre>
-
-      <p>让我 debug 到凌晨的是最后一格：当 <code>i = n - 1</code> 时，<code>end</code> 正好等于 2π，某些浏览器会把整圆当成 0 弧度画成一个完整圆盘。改成 <code>end = start + arc - 0.0001</code> 之后就稳了。</p>
-
-      <h2>我给自己定的几条规矩</h2>
-      <ul>
-        <li>不引依赖，双击 HTML 就能打开</li>
-        <li>体积控制在 50KB 以内，不压缩也读得懂</li>
-        <li>结果可复现：同一份奖品和权重，给同一个随机种子</li>
-        <li>手机竖屏能用，因为大家都是在群里点开的</li>
-      </ul>
-
-      <blockquote><p>权重不是给概率看的，是给「不甘心」看的 —— 转盘停下来之后，人会去数自己那一格有多大。</p></blockquote>
-
-      <h2>现在的样子</h2>
-      <p>写完之后我把它挂在 <code>/tools/wheel/</code> 下面，没上任何统计。音效还在调，Web Audio 的音量曲线比 CSS 动画难伺候多了。下一个版本大概会把奖品存进 localStorage，省得每次打开都要重新填。</p>
-    </div>
-
-    <div class="post-foot">
-      <span>标签</span>
-      <span class="tag wip">canvas</span>
-      <span class="tag wip">原生 JS</span>
-      <span class="tag wip">小工具</span>
-    </div>
-
-    <nav class="pager post-pager" aria-label="上一篇与下一篇">
-      <a class="card" href="#posts">
-        <small>← 上一篇</small>
-        <strong>用 Canvas 画一个能转的转盘</strong>
-      </a>
-      <a class="card next" href="#posts">
-        <small>下一篇 →</small>
-        <strong>GitHub Pages 免费托管的边界在哪</strong>
-      </a>
-    </nav>
-  </article>
-
-  <footer class="foot">
-    <p>© 2026 Essia</p>
-  </footer>
-</section>
-<section class="view page" data-view="post-github-pages-limits" hidden>
-<article>
-    <a class="back" href="#posts"><svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg>回文章列表</a>
-
-    <header class="post-head">
-      <div class="meta"><span class="date">11.12</span><span class="cat">技术</span><span class="read">8 分钟</span></div>
-      <h1>GitHub Pages 免费托管的边界在哪</h1>
-      <p>静态站能做什么、不能做什么，以及什么时候该换一台真正的服务器。</p>
-    </header>
-
-    <div class="prose"><p>GitHub Pages 是免费的，但免费的边界写得很清楚：只能托管静态文件，不能跑后端，构建次数也有上限。</p><h2>它够用在哪</h2><p>这个站五个页面加起来不到 300KB，纯手写，没有构建步骤，推上去就生效。对个人站来说，这已经足够。</p><h2>它不够用在哪</h2><p>评论、搜索这类需要存数据的功能，最后都得交给别的地方。所以我把评论计划交给 giscus（跑在 GitHub Discussions 上），搜索做成纯前端过滤 8 篇文章。</p></div>
-
-    <div class="post-foot">
-      <span>标签</span>
-      <span class="tag wip">canvas</span>
-      <span class="tag wip">原生 JS</span>
-      <span class="tag wip">小工具</span>
-    </div>
-
-    <nav class="pager post-pager" aria-label="上一篇与下一篇">
-      <a class="card" href="#posts">
-        <small>← 上一篇</small>
-        <strong>用 Canvas 画一个能转的转盘</strong>
-      </a>
-      <a class="card next" href="#posts">
-        <small>下一篇 →</small>
-        <strong>GitHub Pages 免费托管的边界在哪</strong>
-      </a>
-    </nav>
-  </article>
-
-  <footer class="foot">
-    <p>© 2026 Essia</p>
-  </footer>
-</section>
-<section class="view page" data-view="post-october-books" hidden>
-<article>
-    <a class="back" href="#posts"><svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg>回文章列表</a>
-
-    <header class="post-head">
-      <div class="meta"><span class="date">10.06</span><span class="cat">生活</span><span class="read">4 分钟</span></div>
-      <h1>十月读的三本闲书</h1>
-      <p>一本讲排版，一本讲城市，一本读到一半放下了。</p>
-    </header>
-
-    <div class="prose"><p>这个月读得慢，只读完两本半。</p><p>一本讲排版，看完才知道自己以前的行距有多随便；一本讲城市，写得像在散步；还有一本读到一半放下了，但放下之后反而想得更多。</p><blockquote><p>读不下去的书，有时候比读完的更值得留着。</p></blockquote></div>
-
-    <div class="post-foot">
-      <span>标签</span>
-      <span class="tag wip">canvas</span>
-      <span class="tag wip">原生 JS</span>
-      <span class="tag wip">小工具</span>
-    </div>
-
-    <nav class="pager post-pager" aria-label="上一篇与下一篇">
-      <a class="card" href="#posts">
-        <small>← 上一篇</small>
-        <strong>用 Canvas 画一个能转的转盘</strong>
-      </a>
-      <a class="card next" href="#posts">
-        <small>下一篇 →</small>
-        <strong>GitHub Pages 免费托管的边界在哪</strong>
-      </a>
-    </nav>
-  </article>
-
-  <footer class="foot">
-    <p>© 2026 Essia</p>
-  </footer>
-</section>
-<section class="view page" data-view="post-subtitle-notes" hidden>
-<article>
-    <a class="back" href="#posts"><svg class="icon"><use href="icons.svg#ic-tabler-arrow-left-outline"></use></svg>回文章列表</a>
-
-    <header class="post-head">
-      <div class="meta"><span class="date">08.02</span><span class="cat">折腾记录</span><span class="read">5 分钟</span></div>
-      <h1>字幕组式的笔记整理法</h1>
-      <p>打完时间轴再回想一遍内容。听起来很麻烦，但它是我少数能坚持下来的复习方式。</p>
-    </header>
-
-    <div class="prose"><p>做字幕的时候要一帧一帧对时间轴，对完一遍，内容就记住了。</p><p>我把这个方法搬到笔记上：先记一遍，再按时间线整理一遍。麻烦，但这是我少数能坚持下来的复习方式。</p></div>
-
-    <div class="post-foot">
-      <span>标签</span>
-      <span class="tag wip">canvas</span>
-      <span class="tag wip">原生 JS</span>
-      <span class="tag wip">小工具</span>
-    </div>
-
-    <nav class="pager post-pager" aria-label="上一篇与下一篇">
-      <a class="card" href="#posts">
-        <small>← 上一篇</small>
-        <strong>用 Canvas 画一个能转的转盘</strong>
-      </a>
-      <a class="card next" href="#posts">
-        <small>下一篇 →</small>
-        <strong>GitHub Pages 免费托管的边界在哪</strong>
-      </a>
-    </nav>
-  </article>
-
-  <footer class="foot">
-    <p>© 2026 Essia</p>
-  </footer>
-</section>
 </div>
 </div>
 
 <div class="sb-menu" id="sb-menu" role="dialog" aria-label="关于 Essia">
   <div class="sb-menu-card">
   <p class="sb-name">Essia</p>
-  <p class="sb-bio">白天上班，晚上写代码，偶尔把折腾的过程写下来。<b>在学前端</b>，能写的不多，但愿意为一个小工具熬到半夜。</p>
+  <p class="sb-bio">搭建博客ing</p>
   <div class="tags sb-tags">
-    <span>前端学习中</span>
-    <span>工具控</span>
-    <span>二次元</span>
-    <span>CSS 爱好者</span>
+    <span>CTF</span>
+    <span>工具集成</span>
+    <span>ACG</span>
+    <span>大肥鱼</span>
+    <span>哈基米</span>
+    <span>能工智人</span>
   </div>
 
   <div class="sb-social">
@@ -1225,31 +1003,16 @@ items.forEach((item, i) =&gt; {
       <h3 class="now-sub">在做什么</h3>
       <ul class="now-list">
         <li>
-          <svg class="icon"><use href="icons.svg#ic-tabler-code-outline"></use></svg>
-          <span>学 <b>React</b>，最近卡在 useEffect 的依赖数组</span>
-        </li>
-        <li>
           <svg class="icon"><use href="icons.svg#ic-tabler-tools-outline"></use></svg>
-          <span>写这个站的第二版，把每页拆成共用样式</span>
+          <span>做自己的集成工具</span>
         </li>
         <li>
-          <svg class="icon"><use href="icons.svg#ic-tabler-clock-outline"></use></svg>
-          <span>调转盘的音效，音量曲线还没调顺</span>
-        </li>
-      </ul>
-      <h3 class="now-sub">在读什么</h3>
-      <ul class="now-list">
-        <li>
-          <svg class="icon"><use href="icons.svg#ic-tabler-book-outline"></use></svg>
-          <span><b>《设计中的设计》</b>，原研哉，剩下三分之一</span>
+          <svg class="icon"><use href="icons.svg#ic-tabler-code-outline"></use></svg>
+          <span>完善个人博客</span>
         </li>
         <li>
           <svg class="icon"><use href="icons.svg#ic-tabler-book-outline"></use></svg>
-          <span><b>《城市与狗》</b>，刚开头</span>
-        </li>
-        <li>
-          <svg class="icon"><use href="icons.svg#ic-tabler-book-outline"></use></svg>
-          <span>《CSS 揭秘》，当工具书翻</span>
+          <span>写点文章</span>
         </li>
       </ul>
       <p class="note">点空白处或 × 关掉。</p>
@@ -1376,7 +1139,8 @@ items.forEach((item, i) =&gt; {
 </div>
 
 <script src="assets/list.js?v=20261209c"></script>
-<script src="js/site.js?v=20261210m" defer></script>
+<script src="js/posts.js?v=20261211b" defer></script>
+<script src="js/site.js?v=20261212c" defer></script>
 <script>
 (function () {
   // 跟随鼠标的星点（只在有指针的设备上，且不打扰「减少动态效果」的用户）
@@ -1400,6 +1164,24 @@ items.forEach((item, i) =&gt; {
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
